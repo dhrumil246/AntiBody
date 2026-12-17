@@ -33,7 +33,7 @@ async def build_deploy(base: Path, feature: str, rng: random.Random,
 
     Held-out and feature tests are never run here, so they stay a hidden check.
     """
-    title, feature_edits = load_feature(feature)
+    title, feature_edits = load_feature(feature, Path(base) / "deploys")
     deploy_id = f"{feature}-{rng.randrange(1 << 32):08x}"
     feature_root = make_version(base, feature_edits, f"feature-{deploy_id}")
     for attempt in range(max_tries):

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import types
 from dataclasses import asdict, dataclass, fields, is_dataclass
 from pathlib import Path
 from typing import Any, Union, get_args, get_origin, get_type_hints
@@ -9,7 +10,7 @@ def _coerce(t, v):
     if v is None:
         return None
     origin = get_origin(t)
-    if origin is Union:
+    if origin in (Union, types.UnionType):
         args = [a for a in get_args(t) if a is not type(None)]
         return _coerce(args[0], v)
     if origin in (list, tuple):

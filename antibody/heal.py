@@ -1,0 +1,230 @@
+"""Heal orchestrator: deploy a broken build, detect, swarm, verify, swap, log evidence."""
+import asyncio
+import os
+import random
+import time
+from pathlib import Path
+
+from antibody import llm as llm_mod
+from antibody.detect import Detector
+from antibody.edits import EditError, parse_edits
+from antibody.evidence import INCIDENTS_DIR, save as save_evidence
+from antibody.inject import build_deploy, list_features
+from antibody.proxy import Proxy
+from antibody.runner import AppProcess, StartupError
+from antibody.swarm import STRATEGIES, build_prompt, run_swarm
+from antibody.traffic import traffic_loop
+from antibody.types import Candidate, GateReport, HealResult
+from antibody.verify import first_passing, gauntlet, stop_app
+from antibody.versions import make_version
+
+PROXY_PORT = 8100
+BASE_PORT = 8101
+BROKEN_PORT = 8102
+ESCALATION_PORT = 8115
+DETECT_TIMEOUT = 20.0
+
+
+class Antibody:
+    def __init__(self, base: Path, model: str, n: int, llm=llm_mod,
+                 incidents_dir: Path = INCIDENTS_DIR):
+        self.base = Path(base)
+        self.model = model
+        self.n = n
+        self.llm = llm
+        self.incidents_dir = Path(incidents_dir)
+        self.proxy = Proxy(port=PROXY_PORT, upstream_port=BASE_PORT)
+        self.busy = False
+        self.events: asyncio.Queue[dict] = asyncio.Queue()
+        self._stop = asyncio.Event()
+        self._traffic_task: asyncio.Task | None = None
+        self._base_proc: AppProcess | None = None
+        self._broken_proc: AppProcess | None = None
+        self._broken_log = ""
+        self._live_port = BASE_PORT
+        self._live_proc: AppProcess | None = None
+        self._incident_fut: asyncio.Future | None = None
+        self._t0 = 0.0
+        self.detector = Detector(window_s=1.0, min_failures=3, log_tail=self._log_tail)
+
+    def _log_tail(self) -> str:
+        if self._broken_proc is not None:
+            tail = self._broken_proc.log_tail()
+            if tail:
+                return tail
+        if self._broken_log:
+            return self._broken_log
+        return self._live_proc.log_tail() if self._live_proc else ""
+
+    def _emit(self, stage: str, **kw) -> None:
+        ev = {"stage": stage, "t_ms": int((time.time() - self._t0) * 1000) if self._t0 else 0}
+        ev.update(kw)
+        self.events.put_nowait(ev)
+
+    async def up(self) -> None:
+        await self.proxy.start()
+        base_version = make_version(self.base, [], "live-base")
+        self._base_proc = AppProcess(base_version, BASE_PORT, Path("runs/tmp/live.db"))
+        await self._base_proc.start()
+        self._live_proc = self._base_proc
+        self._live_port = BASE_PORT
+        self._traffic_task = asyncio.create_task(
+            traffic_loop(f"http://127.0.0.1:{self.proxy.port}", self._on_samples, self._stop, rps=40))
+
+    async def close(self) -> None:
+        self._stop.set()
+        if self._traffic_task is not None:
+            await self._traffic_task
+        if self._broken_proc is not None:
+            await self._broken_proc.stop()
+        if self._base_proc is not None:
+            await self._base_proc.stop()
+        await stop_app(self._live_port)
+        await self.proxy.stop()
+
+    def _on_samples(self, samples) -> None:
+        fut = self._incident_fut
+        if fut is None or fut.done():
+            return
+        now = time.time()
+        inc = self.detector.feed(samples, now)
+        if inc is not None and not fut.done():
+            fut.set_result((inc, now))
+
+    async def break_once(self, rng: random.Random) -> HealResult:
+        if self.busy:
+            raise RuntimeError("busy")
+        self.busy = True
+        self._t0 = time.time()
+        t0 = self._t0
+        try:
+            feature = rng.choice(list_features(self.base / "deploys"))
+            deploy = await build_deploy(self.base, feature, rng)
+            # Every deploy is built from base: the previous heal is replaced, never stacked.
+            # ponytail: one live app at a time; concurrent tenants would need per-customer versions.
+            if self._broken_proc is not None:
+                await self._broken_proc.stop()
+                self._broken_proc = None
+            self._broken_log = ""
+            broken = AppProcess(deploy.version_dir, BROKEN_PORT, Path("runs/tmp/broken.db"))
+            try:
+                await broken.start()
+                self._broken_proc = broken
+            except StartupError as e:
+                self._broken_log = e.log_tail
+            self.proxy.set_upstream(BROKEN_PORT)
+            t_swap = time.time()
+            inject_ms = int((t_swap - t0) * 1000)
+            self._emit("injected", feature=feature, deploy_id=deploy.id, ms=inject_ms)
+
+            self.detector.reset()
+            self.detector.deploy_id = deploy.id
+            self._incident_fut = asyncio.get_running_loop().create_future()
+            try:
+                incident, t_detect = await asyncio.wait_for(self._incident_fut, timeout=DETECT_TIMEOUT)
+            except asyncio.TimeoutError:
+                self.proxy.set_upstream(self._live_port)
+                if self._broken_proc is not None:
+                    await self._broken_proc.stop()
+                    self._broken_proc = None
+                self.detector.reset()
+                self.detector.deploy_id = ""
+                self._incident_fut = None
+                raise
+            detect_ms = int((t_detect - t0) * 1000)
+            self._emit("detected", incident=incident.id, ms=detect_ms)
+
+            source = {f"shop/{p.name}": p.read_text()
+                      for p in sorted((deploy.version_dir / "shop").glob("*.py"))}
+            candidates: list[Candidate] = []
+            reports: list[GateReport] = []
+            times = {"first": None, "last": None}
+
+            async def wrapped():
+                async for c in run_swarm(incident, source, self.model, self.n, llm=self.llm):
+                    now = time.time()
+                    times["last"] = now
+                    if c.error is None and c.edits and times["first"] is None:
+                        times["first"] = now
+                        self._emit("candidate", agent=c.agent, tokens=c.tokens,
+                                   ms=int((now - t0) * 1000))
+                    candidates.append(c)
+                    yield c
+
+            winner, reports, winner_port = await first_passing(
+                deploy.version_dir, deploy, incident, wrapped())
+            t_verified = time.time()
+            escalated = False
+
+            if winner is None:
+                key = os.environ.get("ANTHROPIC_API_KEY")
+                if key:
+                    escalated = True
+                    system, user = build_prompt(incident, source, STRATEGIES[0])
+                    started = time.time()
+                    try:
+                        text, tokens, _ = await self.llm.complete(
+                            "auto", system, user, extra_headers={"x-anthropic-api-key": key})
+                        esc = Candidate(agent="escalation", model="auto", edits=parse_edits(text),
+                                        started=started, finished=time.time(), tokens=tokens,
+                                        error=None)
+                    except Exception as e:  # noqa: BLE001
+                        reason = e.reason if isinstance(e, EditError) else f"{type(e).__name__}: {str(e)[:200]}"
+                        esc = Candidate(agent="escalation", model="auto", edits=[], started=started,
+                                        finished=time.time(), tokens=0, error=reason)
+                    candidates.append(esc)
+                    rep = await gauntlet(deploy.version_dir, deploy, incident, esc,
+                                         ESCALATION_PORT, keep_on_pass=True)
+                    reports.append(rep)
+                    if rep.passed:
+                        winner, winner_port = esc, ESCALATION_PORT
+                    t_verified = time.time()
+
+            first_t = times["first"] or times["last"] or t_verified
+            timings = {
+                "inject": inject_ms,
+                "detect": detect_ms,
+                "first_candidate": int((first_t - t0) * 1000),
+                "verified": int((t_verified - t0) * 1000),
+                "swapped": 0,
+            }
+
+            if winner is not None:
+                self.proxy.set_upstream(winner_port)
+                t_swapped = time.time()
+                self._emit("verified", agent=winner.agent, ms=int((t_verified - t0) * 1000))
+                self._emit("swapped", port=winner_port, ms=int((t_swapped - t0) * 1000))
+                if self._broken_proc is not None:
+                    await self._broken_proc.stop()
+                    self._broken_proc = None
+                old_port = self._live_port
+                if old_port == BASE_PORT:
+                    if self._base_proc is not None:
+                        await self._base_proc.stop()
+                        self._base_proc = None
+                else:
+                    await stop_app(old_port)
+                self._live_port = winner_port
+                self._live_proc = None
+            else:
+                self.proxy.set_upstream(self._live_port)
+                t_swapped = time.time()
+                if self._broken_proc is not None:
+                    await self._broken_proc.stop()
+                    self._broken_proc = None
+                self._emit("unhealed", ms=int((t_swapped - t0) * 1000))
+
+            timings["swapped"] = int((t_swapped - t0) * 1000)
+            total, failed = self.proxy.since(t_swap)
+            self.detector.reset()
+            self.detector.deploy_id = ""
+            self._incident_fut = None
+            result = HealResult(
+                incident=incident, deploy=deploy, winner=winner, candidates=candidates,
+                reports=reports, timings=timings, failed_requests=failed,
+                total_requests=total, escalated=escalated,
+            )
+            save_evidence(result, self.incidents_dir)
+            return result
+        finally:
+            self.busy = False

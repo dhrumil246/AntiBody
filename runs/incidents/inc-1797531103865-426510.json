@@ -1,0 +1,136 @@
+{
+  "incident": {
+    "id": "inc-1797531103865-426510",
+    "deploy_id": "wishlist-d8dcb35f",
+    "detected_at": 1797531103.8657768,
+    "samples": [
+      {
+        "journey": "wishlist",
+        "method": "GET",
+        "path": "/wishlist/u160388",
+        "body": null,
+        "status": 200,
+        "response": "null",
+        "invariant": "wishlist_unique",
+        "ok": false,
+        "detail": "no duplicates",
+        "seed": 1296968589
+      }
+    ],
+    "log_tail": ""
+  },
+  "deploy": {
+    "id": "wishlist-d8dcb35f",
+    "feature": "wishlist",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_WISHLIST: dict[str, list[int]] = {}\n\n\n@app.post(\"/wishlist/{user}\")\ndef add_wishlist(user: str, body: dict):\n    product_id = body.get(\"product_id\")\n    conn = db.connect(db_path())\n    prod = conn.execute(\"SELECT id FROM products WHERE id = ?\", (product_id,)).fetchone()\n    conn.close()\n    if prod is None:\n        raise HTTPException(status_code=404, detail=\"product not found\")\n    ids = _WISHLIST.setdefault(user, [])\n    if product_id not in ids:\n        ids.append(product_id)\n    return ids\n\n\n@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    return _WISHLIST.get(user, [])\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/app.py",
+      "line": 211,
+      "operator": "delete_stmt",
+      "before": "    return _WISHLIST.get(user, [])\n",
+      "after": "    pass\n",
+      "edit": {
+        "path": "shop/app.py",
+        "old": "    return _WISHLIST.get(user, [])\n",
+        "new": "    pass\n"
+      }
+    },
+    "version_dir": "runs/tmp/versions/inject-wishlist-d8dcb35f-0"
+  },
+  "winner": {
+    "agent": "agent-8",
+    "model": "nexus",
+    "edits": [
+      {
+        "path": "shop/app.py",
+        "old": "@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    pass",
+        "new": "@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    return _WISHLIST.get(user, [])"
+      }
+    ],
+    "started": 1797531104.273543,
+    "finished": 1797531105.6863282,
+    "tokens": 86,
+    "error": null
+  },
+  "candidates": [
+    {
+      "agent": "agent-8",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    pass",
+          "new": "@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    return _WISHLIST.get(user, [])"
+        }
+      ],
+      "started": 1797531104.273543,
+      "finished": 1797531105.6863282,
+      "tokens": 86,
+      "error": null
+    },
+    {
+      "agent": "agent-3",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    pass",
+          "new": "@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    return _WISHLIST.get(user, [])"
+        }
+      ],
+      "started": 1797531104.253014,
+      "finished": 1797531105.781153,
+      "tokens": 86,
+      "error": null
+    },
+    {
+      "agent": "agent-4",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    pass",
+          "new": "@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    return _WISHLIST.get(user, [])"
+        }
+      ],
+      "started": 1797531104.2571251,
+      "finished": 1797531105.8676229,
+      "tokens": 86,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-8",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": true,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {},
+      "passed": true,
+      "ms": 2515
+    }
+  ],
+  "timings": {
+    "inject": 779,
+    "detect": 1242,
+    "first_candidate": 3062,
+    "verified": 5784,
+    "swapped": 5784
+  },
+  "failed_requests": 0,
+  "total_requests": 489,
+  "escalated": false,
+  "models": [
+    "nexus"
+  ]
+}

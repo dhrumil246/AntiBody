@@ -1,0 +1,334 @@
+{
+  "incident": {
+    "id": "inc-1797531110269-8bf247",
+    "deploy_id": "gift_cards-5bb58492",
+    "detected_at": 1797531110.269135,
+    "samples": [
+      {
+        "journey": "gift_card",
+        "method": "GET",
+        "path": "/cart/292",
+        "body": null,
+        "status": 200,
+        "response": "{\"items\":[{\"product_id\":9,\"qty\":2,\"unit_cents\":8999,\"line_cents\":17998}],\"subtotal_cents\":17998,\"discount_cents\":1799,\"tax_cents\":1296,\"total_cents\":17495}",
+        "invariant": "tax",
+        "ok": false,
+        "detail": "expected 1216",
+        "seed": 1509830230
+      },
+      {
+        "journey": "gift_card",
+        "method": "GET",
+        "path": "/cart/292",
+        "body": null,
+        "status": 200,
+        "response": "{\"items\":[{\"product_id\":9,\"qty\":2,\"unit_cents\":8999,\"line_cents\":17998}],\"subtotal_cents\":17998,\"discount_cents\":1799,\"tax_cents\":1296,\"total_cents\":17495}",
+        "invariant": "total",
+        "ok": false,
+        "detail": "expected 16415",
+        "seed": 1509830230
+      }
+    ],
+    "log_tail": ""
+  },
+  "deploy": {
+    "id": "gift_cards-5bb58492",
+    "feature": "gift_cards",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "    # @anchor:cart_total\n    tax_cents = pricing.tax(sub - disc)\n    tot = pricing.total(sub, disc, tax_cents)\n",
+        "new": "    # @anchor:cart_total\n    gift_cents = min(_GIFT_APPLIED.get(cart_id, 0), sub - disc)\n    tax_cents = pricing.tax(sub - disc - gift_cents)\n    tot = max(0, pricing.total(sub, disc, tax_cents) - gift_cents)\n"
+      },
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_GIFT_APPLIED: dict[int, int] = {}\nGIFT_CODES = {\"GIFT10\": 1000, \"GIFT50\": 5000}\n\n\n@app.post(\"/cart/{cart_id}/gift-card\")\ndef apply_gift_card(cart_id: int, body: dict):\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)\n    code = body.get(\"code\")\n    if code not in GIFT_CODES:\n        conn.close()\n        raise HTTPException(status_code=404, detail=\"unknown gift card\")\n    _GIFT_APPLIED[cart_id] = GIFT_CODES[code]\n    view = cart_view(conn, cart_id)\n    conn.close()\n    return view\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/app.py",
+      "line": 205,
+      "operator": "delete_stmt",
+      "before": "    _GIFT_APPLIED[cart_id] = GIFT_CODES[code]\n",
+      "after": "    pass\n",
+      "edit": {
+        "path": "shop/app.py",
+        "old": "    _GIFT_APPLIED[cart_id] = GIFT_CODES[code]\n",
+        "new": "    pass\n"
+      }
+    },
+    "version_dir": "runs/tmp/versions/inject-gift_cards-5bb58492-0"
+  },
+  "winner": {
+    "agent": "agent-6",
+    "model": "nexus",
+    "edits": [
+      {
+        "path": "shop/app.py",
+        "old": "    pass\n    view = cart_view(conn, cart_id)",
+        "new": "    _GIFT_APPLIED[cart_id] = GIFT_CODES[code]\n    view = cart_view(conn, cart_id)"
+      }
+    ],
+    "started": 1797531110.276698,
+    "finished": 1797531111.8935401,
+    "tokens": 69,
+    "error": null
+  },
+  "candidates": [
+    {
+      "agent": "agent-8",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    pass\n    view = cart_view(conn, cart_id)",
+          "new": "    _GIFT_APPLIED[cart_id] = GIFT_CODES[code]\n    view = cart_view(conn, cart_id)"
+        }
+      ],
+      "started": 1797531110.278757,
+      "finished": 1797531111.692945,
+      "tokens": 69,
+      "error": null
+    },
+    {
+      "agent": "agent-3",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    tax_cents = pricing.tax(sub - disc - gift_cents)\n    tot = max(0, pricing.total(sub, disc, tax_cents) - gift_cents)",
+          "new": "    tax_cents = pricing.tax(sub - disc)\n    tot = max(0, pricing.total(sub, disc, tax_cents) - gift_cents)"
+        }
+      ],
+      "started": 1797531110.273847,
+      "finished": 1797531111.7144399,
+      "tokens": 98,
+      "error": null
+    },
+    {
+      "agent": "agent-6",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    pass\n    view = cart_view(conn, cart_id)",
+          "new": "    _GIFT_APPLIED[cart_id] = GIFT_CODES[code]\n    view = cart_view(conn, cart_id)"
+        }
+      ],
+      "started": 1797531110.276698,
+      "finished": 1797531111.8935401,
+      "tokens": 69,
+      "error": null
+    },
+    {
+      "agent": "agent-4",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    pass\n    view = cart_view(conn, cart_id)",
+          "new": "    _GIFT_APPLIED[cart_id] = GIFT_CODES[code]\n    view = cart_view(conn, cart_id)"
+        }
+      ],
+      "started": 1797531110.2748969,
+      "finished": 1797531111.893924,
+      "tokens": 69,
+      "error": null
+    },
+    {
+      "agent": "agent-1",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    pass\n    view = cart_view(conn, cart_id)",
+          "new": "    _GIFT_APPLIED[cart_id] = GIFT_CODES[code]\n    view = cart_view(conn, cart_id)"
+        }
+      ],
+      "started": 1797531110.2701828,
+      "finished": 1797531111.8942761,
+      "tokens": 69,
+      "error": null
+    },
+    {
+      "agent": "agent-2",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    pass\n    view = cart_view(conn, cart_id)",
+          "new": "    _GIFT_APPLIED[cart_id] = GIFT_CODES[code]\n    view = cart_view(conn, cart_id)"
+        }
+      ],
+      "started": 1797531110.272831,
+      "finished": 1797531111.95644,
+      "tokens": 69,
+      "error": null
+    },
+    {
+      "agent": "agent-5",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    pass\n    view = cart_view(conn, cart_id)",
+          "new": "    _GIFT_APPLIED[cart_id] = GIFT_CODES[code]\n    view = cart_view(conn, cart_id)"
+        }
+      ],
+      "started": 1797531110.275805,
+      "finished": 1797531112.098411,
+      "tokens": 69,
+      "error": null
+    },
+    {
+      "agent": "agent-7",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/pricing.py",
+          "old": "    return (amount * 8 + 50) // 100",
+          "new": "    return (amount * 8 + 99) // 100"
+        }
+      ],
+      "started": 1797531110.2775989,
+      "finished": 1797531112.100142,
+      "tokens": 55,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-8",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-4",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-1",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-2",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-5",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-7",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-3",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": false,
+        "V4": false,
+        "V5": true
+      },
+      "reasons": {
+        "V3": "gift_card:tax, gift_card:total",
+        "V4": "view[\"tax_cents\"] == 2008\nE       assert 2088 == 2008\n\nshop_tests/features/gift_cards/test_gift_cards.py:12: AssertionError\n=========================== short test summary info ============================\nFAILED shop_tests/features/gift_cards/test_gift_cards.py::test_gift_card_reduces_taxable_amount\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.15s\n"
+      },
+      "passed": false,
+      "ms": 1428
+    },
+    {
+      "agent": "agent-6",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": true,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {},
+      "passed": true,
+      "ms": 1459
+    }
+  ],
+  "timings": {
+    "inject": 911,
+    "detect": 1613,
+    "first_candidate": 3037,
+    "verified": 4699,
+    "swapped": 4699
+  },
+  "failed_requests": 0,
+  "total_requests": 442,
+  "escalated": false,
+  "models": [
+    "nexus"
+  ]
+}

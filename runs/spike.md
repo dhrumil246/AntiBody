@@ -20,5 +20,11 @@ Direct Fireworks model ids (`accounts/fireworks/routers/deepseek-v4p1-flash-1214
 | `firerouter` (standard) | 146 | 8/8 | 0 | 4.28 s | 748 | 94–135 tok/s, 2.75–4.28 s |
 
 - No 429s at 8 concurrent → `ANTIBODY_SWARM_N=8` stays.
-- Served model includes `reasoning_content`; with `max_tokens=400` the visible `content` can be truncated by reasoning tokens. The swarm client must budget `max_tokens` above the reasoning cost and ask for terse JSON.
+- Served model includes `reasoning_content`; with `max_tokens=400` the visible `content` can be truncated by reasoning tokens.
+
+## Swarm call tuning (live, 8 concurrent, full source prompt)
+
+- Default thinking: ~2000–6000 reasoning tokens, 3.5–9 s, often hits the token cap with no `content`. `reasoning_effort` (`minimal`/`low`) and `enable_thinking: false` did not stop the reasoning loop.
+- `thinking: {"type": "disabled"}` (request body): 0 reasoning tokens, **1.5–2.5 s per call**, ~50–75 completion tokens, clean JSON replies. 7/8 agents returned a parseable candidate in the live swarm run; 1 timed out at 20 s.
+- The client sends `thinking: {"type": "disabled"}` by default (`ANTIBODY_DISABLE_THINKING=1`), except for `model="auto"`.
 - Raw per-call numbers: see the spike run output (reproduce with `python -m antibody spike`).

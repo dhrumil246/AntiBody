@@ -2,6 +2,7 @@ import argparse
 import asyncio
 import os
 import time
+from pathlib import Path
 
 from dotenv import load_dotenv
 
@@ -59,15 +60,45 @@ async def spike(model: str, n: int) -> dict:
             "wall_s": wall, "ok": len(ok), "rate_limited": rate_limited}
 
 
+def _swarm_spike(n: int) -> None:
+    from antibody.swarm import run_swarm
+    from antibody.types import Incident, Sample
+
+    sample = Sample(
+        journey="cart_totals", method="GET", path="/cart/1", body=None, status=200,
+        response='{"items": [{"product_id": 1, "qty": 2, "unit_cents": 1999, "line_cents": 3998}, '
+                 '{"product_id": 11, "qty": 1, "unit_cents": 24999, "line_cents": 24999}], '
+                 '"subtotal_cents": 28997, "discount_cents": 2899, "tax_cents": 2087, '
+                 '"total_cents": 28185}',
+        invariant="tax", ok=False, detail="expected 2088", seed=1,
+    )
+    incident = Incident(id="spike", deploy_id="", detected_at=0.0, samples=[sample], log_tail="")
+    source = {f"shop/{p.name}": p.read_text() for p in sorted(Path("shop").glob("*.py"))}
+    model = os.environ.get("ANTIBODY_FAST_MODEL", "nexus")
+
+    async def go():
+        async for c in run_swarm(incident, source, model, n):
+            print(f"{c.agent}: error={c.error} tokens={c.tokens} "
+                  f"secs={c.finished - c.started:.2f} edits={len(c.edits)}")
+            for e in c.edits:
+                print(f"   {e.path}: {e.old[:60]!r} -> {e.new[:60]!r}")
+
+    asyncio.run(go())
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(prog="antibody")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sp = sub.add_parser("spike", help="measure latency and tokens/s on Fireworks models")
     sp.add_argument("--models", default=None, help="comma-separated; default: fast and slow from env")
     sp.add_argument("--n", type=int, default=int(os.environ.get("ANTIBODY_SWARM_N", 8)))
+    sp.add_argument("--swarm", action="store_true", help="run one live swarm on a hand-made incident")
     args = ap.parse_args()
 
     if args.cmd == "spike":
+        if args.swarm:
+            _swarm_spike(args.n)
+            return
         models = args.models.split(",") if args.models else [
             os.environ.get("ANTIBODY_FAST_MODEL", ""), os.environ.get("ANTIBODY_SLOW_MODEL", "")]
         models = [m for m in models if m]

@@ -29,13 +29,15 @@ def replay(path: Path, base: Path | None = None, port: int = 8116) -> dict:
     from antibody.verify import gauntlet
     from antibody.versions import make_version
 
+    import uuid
+
     result = load(path)
     if result.winner is None:
         return {"matches": True, "gates": {}, "saved_gates": {}, "note": "unhealed incident"}
     base = Path(base) if base else Path(".")
     _, feature_edits = load_feature(result.deploy.feature, base / "deploys")
     broken = make_version(base, feature_edits + [result.deploy.mutant.edit],
-                          f"replay-{result.incident.id}")
+                          f"replay-{uuid.uuid4().hex[:12]}")
     rep = asyncio.run(gauntlet(broken, result.deploy, result.incident, result.winner,
                                port, keep_on_pass=False))
     saved = next((r for r in result.reports

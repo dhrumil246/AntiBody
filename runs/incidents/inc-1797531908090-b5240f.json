@@ -1,0 +1,355 @@
+{
+  "incident": {
+    "id": "inc-1797531908090-b5240f",
+    "deploy_id": "reviews-7a92ffda",
+    "detected_at": 1797531908.0900118,
+    "samples": [
+      {
+        "journey": "checkout",
+        "method": "POST",
+        "path": "/cart/1620/checkout",
+        "body": null,
+        "status": 409,
+        "response": "{\"detail\":\"cart is empty\"}",
+        "invariant": "order_total",
+        "ok": false,
+        "detail": "expected 2806",
+        "seed": 986779113
+      },
+      {
+        "journey": "checkout",
+        "method": "GET",
+        "path": "/products",
+        "body": null,
+        "status": 409,
+        "response": "{\"detail\":\"cart is empty\"}",
+        "invariant": "stock_decrement",
+        "ok": false,
+        "detail": "expected stock -2",
+        "seed": 986779113
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/1621",
+        "body": null,
+        "status": 200,
+        "response": "{\"items\":[],\"subtotal_cents\":0,\"discount_cents\":0,\"tax_cents\":0,\"total_cents\":0}",
+        "invariant": "line_total",
+        "ok": false,
+        "detail": "line_cents == unit_cents * qty",
+        "seed": 66492165
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/1621",
+        "body": null,
+        "status": 200,
+        "response": "{\"items\":[],\"subtotal_cents\":0,\"discount_cents\":0,\"tax_cents\":0,\"total_cents\":0}",
+        "invariant": "subtotal",
+        "ok": false,
+        "detail": "expected 9499",
+        "seed": 66492165
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/1621",
+        "body": null,
+        "status": 200,
+        "response": "{\"items\":[],\"subtotal_cents\":0,\"discount_cents\":0,\"tax_cents\":0,\"total_cents\":0}",
+        "invariant": "tax",
+        "ok": false,
+        "detail": "expected 760",
+        "seed": 66492165
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/1621",
+        "body": null,
+        "status": 200,
+        "response": "{\"items\":[],\"subtotal_cents\":0,\"discount_cents\":0,\"tax_cents\":0,\"total_cents\":0}",
+        "invariant": "total",
+        "ok": false,
+        "detail": "expected 10259",
+        "seed": 66492165
+      }
+    ],
+    "log_tail": ""
+  },
+  "deploy": {
+    "id": "reviews-7a92ffda",
+    "feature": "reviews",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_REVIEWS: dict[int, list[int]] = {}\n\n\ndef _review_summary(product_id: int) -> dict:\n    ratings = _REVIEWS.get(product_id, [])\n    count = len(ratings)\n    avg = round(sum(ratings) / count, 2) if count else 0.0\n    return {\"count\": count, \"avg\": avg}\n\n\n@app.post(\"/products/{product_id}/reviews\")\ndef add_review(product_id: int, body: dict):\n    rating = body.get(\"rating\")\n    conn = db.connect(db_path())\n    prod = conn.execute(\"SELECT id FROM products WHERE id = ?\", (product_id,)).fetchone()\n    conn.close()\n    if prod is None:\n        raise HTTPException(status_code=404, detail=\"product not found\")\n    if not isinstance(rating, int) or isinstance(rating, bool) or rating < 1 or rating > 5:\n        raise HTTPException(status_code=400, detail=\"rating must be 1..5\")\n    _REVIEWS.setdefault(product_id, []).append(rating)\n    return _review_summary(product_id)\n\n\n@app.get(\"/products/{product_id}/reviews\")\ndef get_reviews(product_id: int):\n    return _review_summary(product_id)\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/app.py",
+      "line": 85,
+      "operator": "return_none",
+      "before": "    return found\n",
+      "after": "    return None\n",
+      "edit": {
+        "path": "shop/app.py",
+        "old": "    return found\n",
+        "new": "    return None\n"
+      }
+    },
+    "version_dir": "runs/tmp/versions/inject-reviews-7a92ffda-4"
+  },
+  "winner": {
+    "agent": "agent-3",
+    "model": "nexus",
+    "edits": [
+      {
+        "path": "shop/app.py",
+        "old": "    found.sort(key=lambda p: p[\"price_cents\"])\n    return None",
+        "new": "    found.sort(key=lambda p: p[\"price_cents\"])\n    return found"
+      }
+    ],
+    "started": 1797531908.0945761,
+    "finished": 1797531909.4044049,
+    "tokens": 66,
+    "error": null
+  },
+  "candidates": [
+    {
+      "agent": "agent-3",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    found.sort(key=lambda p: p[\"price_cents\"])\n    return None",
+          "new": "    found.sort(key=lambda p: p[\"price_cents\"])\n    return found"
+        }
+      ],
+      "started": 1797531908.0945761,
+      "finished": 1797531909.4044049,
+      "tokens": 66,
+      "error": null
+    },
+    {
+      "agent": "agent-5",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    found.sort(key=lambda p: p[\"price_cents\"])\n    return None",
+          "new": "    found.sort(key=lambda p: p[\"price_cents\"])\n    return found"
+        }
+      ],
+      "started": 1797531908.096603,
+      "finished": 1797531909.441752,
+      "tokens": 66,
+      "error": null
+    },
+    {
+      "agent": "agent-6",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    found.sort(key=lambda p: p[\"price_cents\"])\n    return None",
+          "new": "    found.sort(key=lambda p: p[\"price_cents\"])\n    return found"
+        }
+      ],
+      "started": 1797531908.097522,
+      "finished": 1797531909.46205,
+      "tokens": 66,
+      "error": null
+    },
+    {
+      "agent": "agent-2",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)\n    conn.isolation_level = None\n    conn.execute(\"BEGIN IMMEDIATE\")",
+          "new": "    conn = db.connect(db_path())\n    conn.isolation_level = None\n    conn.execute(\"BEGIN IMMEDIATE\")\n    _cart_or_404(conn, cart_id)"
+        }
+      ],
+      "started": 1797531908.093444,
+      "finished": 1797531909.4751801,
+      "tokens": 103,
+      "error": null
+    },
+    {
+      "agent": "agent-4",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    found.sort(key=lambda p: p[\"price_cents\"])\n    return None",
+          "new": "    found.sort(key=lambda p: p[\"price_cents\"])\n    return found"
+        }
+      ],
+      "started": 1797531908.095576,
+      "finished": 1797531909.476018,
+      "tokens": 66,
+      "error": null
+    },
+    {
+      "agent": "agent-8",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    found.sort(key=lambda p: p[\"price_cents\"])\n    return None",
+          "new": "    found.sort(key=lambda p: p[\"price_cents\"])\n    return found"
+        }
+      ],
+      "started": 1797531908.099892,
+      "finished": 1797531909.481175,
+      "tokens": 66,
+      "error": null
+    },
+    {
+      "agent": "agent-7",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    found.sort(key=lambda p: p[\"price_cents\"])\n    return None",
+          "new": "    found.sort(key=lambda p: p[\"price_cents\"])\n    return found"
+        }
+      ],
+      "started": 1797531908.098819,
+      "finished": 1797531910.084806,
+      "tokens": 66,
+      "error": null
+    },
+    {
+      "agent": "agent-1",
+      "model": "nexus",
+      "edits": [],
+      "started": 1797531908.090931,
+      "finished": 1797531928.383975,
+      "tokens": 0,
+      "error": "APITimeoutError: Request timed out."
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-6",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-5",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-4",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-2",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-8",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-7",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-3",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": true,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {},
+      "passed": true,
+      "ms": 1143
+    }
+  ],
+  "timings": {
+    "inject": 3892,
+    "detect": 4089,
+    "first_candidate": 5404,
+    "verified": 24384,
+    "swapped": 24385
+  },
+  "failed_requests": 0,
+  "total_requests": 2530,
+  "escalated": false,
+  "models": [
+    "nexus"
+  ]
+}

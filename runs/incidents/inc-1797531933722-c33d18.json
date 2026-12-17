@@ -1,0 +1,357 @@
+{
+  "incident": {
+    "id": "inc-1797531933722-c33d18",
+    "deploy_id": "gift_cards-3eaff283",
+    "detected_at": 1797531933.7224991,
+    "samples": [
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/27",
+        "body": null,
+        "status": 500,
+        "response": "Internal Server Error",
+        "invariant": "line_total",
+        "ok": false,
+        "detail": "line_cents == unit_cents * qty",
+        "seed": 1358949150
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/27",
+        "body": null,
+        "status": 500,
+        "response": "Internal Server Error",
+        "invariant": "subtotal",
+        "ok": false,
+        "detail": "expected 12997",
+        "seed": 1358949150
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/27",
+        "body": null,
+        "status": 500,
+        "response": "Internal Server Error",
+        "invariant": "discount",
+        "ok": false,
+        "detail": "expected 1299",
+        "seed": 1358949150
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/27",
+        "body": null,
+        "status": 500,
+        "response": "Internal Server Error",
+        "invariant": "tax",
+        "ok": false,
+        "detail": "expected 936",
+        "seed": 1358949150
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/27",
+        "body": null,
+        "status": 500,
+        "response": "Internal Server Error",
+        "invariant": "total",
+        "ok": false,
+        "detail": "expected 12634",
+        "seed": 1358949150
+      }
+    ],
+    "log_tail": ""
+  },
+  "deploy": {
+    "id": "gift_cards-3eaff283",
+    "feature": "gift_cards",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "    # @anchor:cart_total\n    tax_cents = pricing.tax(sub - disc)\n    tot = pricing.total(sub, disc, tax_cents)\n",
+        "new": "    # @anchor:cart_total\n    gift_cents = min(_GIFT_APPLIED.get(cart_id, 0), sub - disc)\n    tax_cents = pricing.tax(sub - disc - gift_cents)\n    tot = max(0, pricing.total(sub, disc, tax_cents) - gift_cents)\n"
+      },
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_GIFT_APPLIED: dict[int, int] = {}\nGIFT_CODES = {\"GIFT10\": 1000, \"GIFT50\": 5000}\n\n\n@app.post(\"/cart/{cart_id}/gift-card\")\ndef apply_gift_card(cart_id: int, body: dict):\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)\n    code = body.get(\"code\")\n    if code not in GIFT_CODES:\n        conn.close()\n        raise HTTPException(status_code=404, detail=\"unknown gift card\")\n    _GIFT_APPLIED[cart_id] = GIFT_CODES[code]\n    view = cart_view(conn, cart_id)\n    conn.close()\n    return view\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/pricing.py",
+      "line": 2,
+      "operator": "return_none",
+      "before": "    return unit_cents * qty\n",
+      "after": "    return None\n",
+      "edit": {
+        "path": "shop/pricing.py",
+        "old": "    return unit_cents * qty\n",
+        "new": "    return None\n"
+      }
+    },
+    "version_dir": "runs/tmp/versions/inject-gift_cards-3eaff283-0"
+  },
+  "winner": null,
+  "candidates": [
+    {
+      "agent": "agent-4",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/pricing.py",
+          "old": "def line_cents(unit_cents: int, qty: int) -> int:\n    return None",
+          "new": "def line_cents(unit_cents: int, qty: int) -> int:\n    return unit_cents * qty"
+        }
+      ],
+      "started": 1797531933.727274,
+      "finished": 1797531934.917278,
+      "tokens": 78,
+      "error": null
+    },
+    {
+      "agent": "agent-7",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/pricing.py",
+          "old": "def line_cents(unit_cents: int, qty: int) -> int:\n    return None",
+          "new": "def line_cents(unit_cents: int, qty: int) -> int:\n    return unit_cents * qty"
+        }
+      ],
+      "started": 1797531933.730174,
+      "finished": 1797531934.9984121,
+      "tokens": 78,
+      "error": null
+    },
+    {
+      "agent": "agent-6",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/pricing.py",
+          "old": "def line_cents(unit_cents: int, qty: int) -> int:\n    return None",
+          "new": "def line_cents(unit_cents: int, qty: int) -> int:\n    return unit_cents * qty"
+        }
+      ],
+      "started": 1797531933.729158,
+      "finished": 1797531935.019386,
+      "tokens": 78,
+      "error": null
+    },
+    {
+      "agent": "agent-1",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/pricing.py",
+          "old": "def line_cents(unit_cents: int, qty: int) -> int:\n    return None",
+          "new": "def line_cents(unit_cents: int, qty: int) -> int:\n    return unit_cents * qty"
+        }
+      ],
+      "started": 1797531933.723097,
+      "finished": 1797531935.030386,
+      "tokens": 78,
+      "error": null
+    },
+    {
+      "agent": "agent-3",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/pricing.py",
+          "old": "def line_cents(unit_cents: int, qty: int) -> int:\n    return None",
+          "new": "def line_cents(unit_cents: int, qty: int) -> int:\n    return unit_cents * qty"
+        }
+      ],
+      "started": 1797531933.726,
+      "finished": 1797531935.035007,
+      "tokens": 78,
+      "error": null
+    },
+    {
+      "agent": "agent-2",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/pricing.py",
+          "old": "def line_cents(unit_cents: int, qty: int) -> int:\n    return None",
+          "new": "def line_cents(unit_cents: int, qty: int) -> int:\n    return unit_cents * qty"
+        }
+      ],
+      "started": 1797531933.725013,
+      "finished": 1797531935.1779578,
+      "tokens": 78,
+      "error": null
+    },
+    {
+      "agent": "agent-5",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/pricing.py",
+          "old": "def line_cents(unit_cents: int, qty: int) -> int:\n    return None",
+          "new": "def line_cents(unit_cents: int, qty: int) -> int:\n    return unit_cents * qty"
+        }
+      ],
+      "started": 1797531933.728265,
+      "finished": 1797531935.557717,
+      "tokens": 78,
+      "error": null
+    },
+    {
+      "agent": "agent-8",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/pricing.py",
+          "old": "def line_cents(unit_cents: int, qty: int) -> int:\n    return None",
+          "new": "def line_cents(unit_cents: int, qty: int) -> int:\n    return unit_cents * qty"
+        }
+      ],
+      "started": 1797531933.731055,
+      "finished": 1797531935.8541272,
+      "tokens": 72,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-6",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-7",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-1",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-3",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-5",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-2",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-8",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-4",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": true,
+        "V4": false,
+        "V5": true
+      },
+      "reasons": {
+        "V4": "2skv3bs55kqfjtf3bd39wx_c0000gn/T/pytest-of-dhrumilamin/garbage-ae5a10c0-762f-4941-81c6-a4d31a24e556\n  <class 'OSError'>: [Errno 66] Directory not empty: '/private/var/folders/z_/2skv3bs55kqfjtf3bd39wx_c0000gn/T/pytest-of-dhrumilamin/garbage-ae5a10c0-762f-4941-81c6-a4d31a24e556'\n    warnings.warn(\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n3 passed, 1 warning in 0.09s\n"
+      },
+      "passed": false,
+      "ms": 952
+    }
+  ],
+  "timings": {
+    "inject": 895,
+    "detect": 903,
+    "first_candidate": 2098,
+    "verified": 3169,
+    "swapped": 3169
+  },
+  "failed_requests": 34,
+  "total_requests": 290,
+  "escalated": false,
+  "models": [
+    "nexus"
+  ]
+}

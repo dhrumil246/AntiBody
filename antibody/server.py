@@ -6,7 +6,7 @@ import random
 import time
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 
 from antibody import evidence
@@ -80,7 +80,10 @@ def create_app(antibody, incidents_dir: Path | None = None, base: Path | None = 
         return StreamingResponse(stream(), media_type="text/event-stream")
 
     @app.post("/break")
-    async def break_app():
+    async def break_app(request: Request):
+        origin = request.headers.get("origin")
+        if origin is not None and origin not in ("http://127.0.0.1:8000", "http://localhost:8000"):
+            return JSONResponse({"error": "cross-origin request refused"}, status_code=403)
         if antibody.busy:
             return JSONResponse({"busy": True}, status_code=409)
         antibody.busy = True

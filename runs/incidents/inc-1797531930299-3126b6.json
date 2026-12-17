@@ -1,0 +1,340 @@
+{
+  "incident": {
+    "id": "inc-1797531930299-3126b6",
+    "deploy_id": "wishlist-6b337bc1",
+    "detected_at": 1797531930.2992902,
+    "samples": [
+      {
+        "journey": "checkout",
+        "method": "POST",
+        "path": "/cart/2022/checkout",
+        "body": null,
+        "status": 409,
+        "response": "{\"detail\":\"cart is empty\"}",
+        "invariant": "order_total",
+        "ok": false,
+        "detail": "expected 14579",
+        "seed": 788486409
+      },
+      {
+        "journey": "checkout",
+        "method": "GET",
+        "path": "/products",
+        "body": null,
+        "status": 409,
+        "response": "{\"detail\":\"cart is empty\"}",
+        "invariant": "stock_decrement",
+        "ok": false,
+        "detail": "expected stock -2",
+        "seed": 788486409
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/2023",
+        "body": null,
+        "status": 200,
+        "response": "{\"items\":[],\"subtotal_cents\":0,\"discount_cents\":0,\"tax_cents\":0,\"total_cents\":0}",
+        "invariant": "line_total",
+        "ok": false,
+        "detail": "line_cents == unit_cents * qty",
+        "seed": 658638199
+      }
+    ],
+    "log_tail": ""
+  },
+  "deploy": {
+    "id": "wishlist-6b337bc1",
+    "feature": "wishlist",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_WISHLIST: dict[str, list[int]] = {}\n\n\n@app.post(\"/wishlist/{user}\")\ndef add_wishlist(user: str, body: dict):\n    product_id = body.get(\"product_id\")\n    conn = db.connect(db_path())\n    prod = conn.execute(\"SELECT id FROM products WHERE id = ?\", (product_id,)).fetchone()\n    conn.close()\n    if prod is None:\n        raise HTTPException(status_code=404, detail=\"product not found\")\n    ids = _WISHLIST.setdefault(user, [])\n    if product_id not in ids:\n        ids.append(product_id)\n    return ids\n\n\n@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    return _WISHLIST.get(user, [])\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/app.py",
+      "line": 113,
+      "operator": "off_by_one",
+      "before": "    if item.qty < 1 or new_qty > prod[\"stock\"]:\n",
+      "after": "    if item.qty < 2 or new_qty > prod[\"stock\"]:\n",
+      "edit": {
+        "path": "shop/app.py",
+        "old": "    if item.qty < 1 or new_qty > prod[\"stock\"]:\n",
+        "new": "    if item.qty < 2 or new_qty > prod[\"stock\"]:\n"
+      }
+    },
+    "version_dir": "runs/tmp/versions/inject-wishlist-6b337bc1-1"
+  },
+  "winner": {
+    "agent": "agent-3",
+    "model": "nexus",
+    "edits": [
+      {
+        "path": "shop/app.py",
+        "old": "    if item.qty < 2 or new_qty > prod[\"stock\"]:",
+        "new": "    if item.qty < 1 or new_qty > prod[\"stock\"]:"
+      }
+    ],
+    "started": 1797531930.302932,
+    "finished": 1797531931.562251,
+    "tokens": 64,
+    "error": null
+  },
+  "candidates": [
+    {
+      "agent": "agent-5",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    if item.qty < 2 or new_qty > prod[\"stock\"]:",
+          "new": "    if item.qty < 1 or new_qty > prod[\"stock\"]:"
+        }
+      ],
+      "started": 1797531930.305331,
+      "finished": 1797531931.4914691,
+      "tokens": 64,
+      "error": null
+    },
+    {
+      "agent": "agent-3",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    if item.qty < 2 or new_qty > prod[\"stock\"]:",
+          "new": "    if item.qty < 1 or new_qty > prod[\"stock\"]:"
+        }
+      ],
+      "started": 1797531930.302932,
+      "finished": 1797531931.562251,
+      "tokens": 64,
+      "error": null
+    },
+    {
+      "agent": "agent-4",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    if item.qty < 2 or new_qty > prod[\"stock\"]:",
+          "new": "    if item.qty < 1 or new_qty > prod[\"stock\"]:"
+        }
+      ],
+      "started": 1797531930.3038669,
+      "finished": 1797531931.731628,
+      "tokens": 64,
+      "error": null
+    },
+    {
+      "agent": "agent-1",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    if item.qty < 2 or new_qty > prod[\"stock\"]:",
+          "new": "    if item.qty < 1 or new_qty > prod[\"stock\"]:"
+        }
+      ],
+      "started": 1797531930.299951,
+      "finished": 1797531931.732683,
+      "tokens": 64,
+      "error": null
+    },
+    {
+      "agent": "agent-8",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    if item.qty < 2 or new_qty > prod[\"stock\"]:",
+          "new": "    if item.qty < 1 or new_qty > prod[\"stock\"]:"
+        }
+      ],
+      "started": 1797531930.308765,
+      "finished": 1797531931.7342699,
+      "tokens": 64,
+      "error": null
+    },
+    {
+      "agent": "agent-2",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    if item.qty < 2 or new_qty > prod[\"stock\"]:",
+          "new": "    if item.qty < 1 or new_qty > prod[\"stock\"]:"
+        }
+      ],
+      "started": 1797531930.302054,
+      "finished": 1797531931.860383,
+      "tokens": 64,
+      "error": null
+    },
+    {
+      "agent": "agent-7",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    if item.qty < 2 or new_qty > prod[\"stock\"]:",
+          "new": "    if item.qty < 1 or new_qty > prod[\"stock\"]:"
+        }
+      ],
+      "started": 1797531930.307748,
+      "finished": 1797531931.942335,
+      "tokens": 64,
+      "error": null
+    },
+    {
+      "agent": "agent-6",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    if item.qty < 2 or new_qty > prod[\"stock\"]:",
+          "new": "    if item.qty < 1 or new_qty > prod[\"stock\"]:"
+        }
+      ],
+      "started": 1797531930.306697,
+      "finished": 1797531932.333784,
+      "tokens": 64,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-4",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-5",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-1",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-8",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-2",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-7",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-6",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-3",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": true,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {},
+      "passed": true,
+      "ms": 985
+    }
+  ],
+  "timings": {
+    "inject": 1601,
+    "detect": 1638,
+    "first_candidate": 2830,
+    "verified": 3887,
+    "swapped": 3887
+  },
+  "failed_requests": 0,
+  "total_requests": 364,
+  "escalated": false,
+  "models": [
+    "nexus"
+  ]
+}

@@ -1,10 +1,22 @@
 import asyncio
 import time
+from http.cookiejar import CookieJar
+from urllib.parse import quote
 
 import httpx
 import uvicorn
 
 HOP_HEADERS = {b"host", b"content-length", b"transfer-encoding", b"connection"}
+
+
+class _NoCookies(CookieJar):
+    """Transparent proxy: pass Cookie/Set-Cookie through, never store them."""
+
+    def extract_cookies(self, response, request):
+        pass
+
+    def set_cookie(self, cookie):
+        pass
 
 
 class Proxy:
@@ -14,7 +26,7 @@ class Proxy:
         self.port = port
         self.upstream_port = upstream_port
         self._events: list[tuple[float, bool]] = []
-        self._client = httpx.AsyncClient(timeout=timeout)
+        self._client = httpx.AsyncClient(timeout=timeout, cookies=_NoCookies())
         self._server: uvicorn.Server | None = None
         self._task: asyncio.Task | None = None
 
@@ -40,8 +52,9 @@ class Proxy:
             if not msg.get("more_body"):
                 break
         headers = [(k, v) for k, v in scope["headers"] if k.lower() not in HOP_HEADERS]
-        path = scope["path"]
-        qs = scope.get("query_string", b"").decode()
+        raw_path = scope.get("raw_path")
+        path = raw_path.decode("latin-1") if raw_path else quote(scope["path"])
+        qs = scope.get("query_string", b"").decode("latin-1")
         url = f"http://127.0.0.1:{upstream}{path}" + (f"?{qs}" if qs else "")
         failed = False
         try:

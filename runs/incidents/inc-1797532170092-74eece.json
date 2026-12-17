@@ -1,0 +1,304 @@
+{
+  "incident": {
+    "id": "inc-1797532170092-74eece",
+    "deploy_id": "reviews-89c1a0eb",
+    "detected_at": 1797532170.0923011,
+    "samples": [
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/5127",
+        "body": null,
+        "status": 200,
+        "response": "{\"items\":[],\"subtotal_cents\":0,\"discount_cents\":0,\"tax_cents\":0,\"total_cents\":0}",
+        "invariant": "line_total",
+        "ok": false,
+        "detail": "line_cents == unit_cents * qty",
+        "seed": 1363880152
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/5127",
+        "body": null,
+        "status": 200,
+        "response": "{\"items\":[],\"subtotal_cents\":0,\"discount_cents\":0,\"tax_cents\":0,\"total_cents\":0}",
+        "invariant": "subtotal",
+        "ok": false,
+        "detail": "expected 10999",
+        "seed": 1363880152
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/5127",
+        "body": null,
+        "status": 200,
+        "response": "{\"items\":[],\"subtotal_cents\":0,\"discount_cents\":0,\"tax_cents\":0,\"total_cents\":0}",
+        "invariant": "discount",
+        "ok": false,
+        "detail": "expected 1099",
+        "seed": 1363880152
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/5127",
+        "body": null,
+        "status": 200,
+        "response": "{\"items\":[],\"subtotal_cents\":0,\"discount_cents\":0,\"tax_cents\":0,\"total_cents\":0}",
+        "invariant": "tax",
+        "ok": false,
+        "detail": "expected 792",
+        "seed": 1363880152
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/5127",
+        "body": null,
+        "status": 200,
+        "response": "{\"items\":[],\"subtotal_cents\":0,\"discount_cents\":0,\"tax_cents\":0,\"total_cents\":0}",
+        "invariant": "total",
+        "ok": false,
+        "detail": "expected 10692",
+        "seed": 1363880152
+      }
+    ],
+    "log_tail": ""
+  },
+  "deploy": {
+    "id": "reviews-89c1a0eb",
+    "feature": "reviews",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_REVIEWS: dict[int, list[int]] = {}\n\n\ndef _review_summary(product_id: int) -> dict:\n    ratings = _REVIEWS.get(product_id, [])\n    count = len(ratings)\n    avg = round(sum(ratings) / count, 2) if count else 0.0\n    return {\"count\": count, \"avg\": avg}\n\n\n@app.post(\"/products/{product_id}/reviews\")\ndef add_review(product_id: int, body: dict):\n    rating = body.get(\"rating\")\n    conn = db.connect(db_path())\n    prod = conn.execute(\"SELECT id FROM products WHERE id = ?\", (product_id,)).fetchone()\n    conn.close()\n    if prod is None:\n        raise HTTPException(status_code=404, detail=\"product not found\")\n    if not isinstance(rating, int) or isinstance(rating, bool) or rating < 1 or rating > 5:\n        raise HTTPException(status_code=400, detail=\"rating must be 1..5\")\n    _REVIEWS.setdefault(product_id, []).append(rating)\n    return _review_summary(product_id)\n\n\n@app.get(\"/products/{product_id}/reviews\")\ndef get_reviews(product_id: int):\n    return _review_summary(product_id)\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/app.py",
+      "line": 116,
+      "operator": "drop_none_check",
+      "before": "    if existing is None:\n",
+      "after": "    if existing is not None:\n",
+      "edit": {
+        "path": "shop/app.py",
+        "old": "    if existing is None:\n",
+        "new": "    if existing is not None:\n"
+      }
+    },
+    "version_dir": "runs/tmp/versions/inject-reviews-89c1a0eb-0"
+  },
+  "winner": {
+    "agent": "agent-6",
+    "model": "firerouter",
+    "edits": [
+      {
+        "path": "shop/app.py",
+        "old": "    if existing is not None:\n        conn.execute(\n            \"INSERT INTO cart_items (cart_id, product_id, qty) VALUES (?, ?, ?)\",\n            (cart_id, item.product_id, item.qty),\n        )\n    else:\n        conn.execute(\n            \"UPDATE cart_items SET qty = qty + ? WHERE cart_id = ? AND product_id = ?\",\n            (item.qty, cart_id, item.product_id),\n        )",
+        "new": "    if existing is not None:\n        conn.execute(\n            \"UPDATE cart_items SET qty = qty + ? WHERE cart_id = ? AND product_id = ?\",\n            (item.qty, cart_id, item.product_id),\n        )\n    else:\n        conn.execute(\n            \"INSERT INTO cart_items (cart_id, product_id, qty) VALUES (?, ?, ?)\",\n            (cart_id, item.product_id, item.qty),\n        )"
+      }
+    ],
+    "started": 1797532170.0999858,
+    "finished": 1797532171.888566,
+    "tokens": 240,
+    "error": null
+  },
+  "candidates": [
+    {
+      "agent": "agent-6",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    if existing is not None:\n        conn.execute(\n            \"INSERT INTO cart_items (cart_id, product_id, qty) VALUES (?, ?, ?)\",\n            (cart_id, item.product_id, item.qty),\n        )\n    else:\n        conn.execute(\n            \"UPDATE cart_items SET qty = qty + ? WHERE cart_id = ? AND product_id = ?\",\n            (item.qty, cart_id, item.product_id),\n        )",
+          "new": "    if existing is not None:\n        conn.execute(\n            \"UPDATE cart_items SET qty = qty + ? WHERE cart_id = ? AND product_id = ?\",\n            (item.qty, cart_id, item.product_id),\n        )\n    else:\n        conn.execute(\n            \"INSERT INTO cart_items (cart_id, product_id, qty) VALUES (?, ?, ?)\",\n            (cart_id, item.product_id, item.qty),\n        )"
+        }
+      ],
+      "started": 1797532170.0999858,
+      "finished": 1797532171.888566,
+      "tokens": 240,
+      "error": null
+    },
+    {
+      "agent": "agent-3",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    if existing is not None:\n        conn.execute(\n            \"INSERT INTO cart_items (cart_id, product_id, qty) VALUES (?, ?, ?)\",\n            (cart_id, item.product_id, item.qty),\n        )\n    else:\n        conn.execute(\n            \"UPDATE cart_items SET qty = qty + ? WHERE cart_id = ? AND product_id = ?\",\n            (item.qty, cart_id, item.product_id),\n        )",
+          "new": "    if existing is not None:\n        conn.execute(\n            \"UPDATE cart_items SET qty = qty + ? WHERE cart_id = ? AND product_id = ?\",\n            (item.qty, cart_id, item.product_id),\n        )\n    else:\n        conn.execute(\n            \"INSERT INTO cart_items (cart_id, product_id, qty) VALUES (?, ?, ?)\",\n            (cart_id, item.product_id, item.qty),\n        )"
+        }
+      ],
+      "started": 1797532170.095432,
+      "finished": 1797532171.9703639,
+      "tokens": 240,
+      "error": null
+    },
+    {
+      "agent": "agent-4",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    if existing is not None:\n        conn.execute(\n            \"INSERT INTO cart_items (cart_id, product_id, qty) VALUES (?, ?, ?)\",\n            (cart_id, item.product_id, item.qty),\n        )\n    else:\n        conn.execute(\n            \"UPDATE cart_items SET qty = qty + ? WHERE cart_id = ? AND product_id = ?\",\n            (item.qty, cart_id, item.product_id),\n        )",
+          "new": "    if existing is not None:\n        conn.execute(\n            \"UPDATE cart_items SET qty = qty + ? WHERE cart_id = ? AND product_id = ?\",\n            (item.qty, cart_id, item.product_id),\n        )\n    else:\n        conn.execute(\n            \"INSERT INTO cart_items (cart_id, product_id, qty) VALUES (?, ?, ?)\",\n            (cart_id, item.product_id, item.qty),\n        )"
+        }
+      ],
+      "started": 1797532170.096766,
+      "finished": 1797532172.06231,
+      "tokens": 240,
+      "error": null
+    },
+    {
+      "agent": "agent-1",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    if existing is not None:\n        conn.execute(\n            \"INSERT INTO cart_items (cart_id, product_id, qty) VALUES (?, ?, ?)\",\n            (cart_id, item.product_id, item.qty),\n        )\n    else:\n        conn.execute(\n            \"UPDATE cart_items SET qty = qty + ? WHERE cart_id = ? AND product_id = ?\",\n            (item.qty, cart_id, item.product_id),\n        )",
+          "new": "    if existing is not None:\n        conn.execute(\n            \"UPDATE cart_items SET qty = qty + ? WHERE cart_id = ? AND product_id = ?\",\n            (item.qty, cart_id, item.product_id),\n        )\n    else:\n        conn.execute(\n            \"INSERT INTO cart_items (cart_id, product_id, qty) VALUES (?, ?, ?)\",\n            (cart_id, item.product_id, item.qty),\n        )"
+        }
+      ],
+      "started": 1797532170.092947,
+      "finished": 1797532172.098602,
+      "tokens": 240,
+      "error": null
+    },
+    {
+      "agent": "agent-5",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    if existing is not None:\n        conn.execute(\n            \"INSERT INTO cart_items (cart_id, product_id, qty) VALUES (?, ?, ?)\",\n            (cart_id, item.product_id, item.qty),\n        )\n    else:\n        conn.execute(\n            \"UPDATE cart_items SET qty = qty + ? WHERE cart_id = ? AND product_id = ?\",\n            (item.qty, cart_id, item.product_id),\n        )",
+          "new": "    if existing is not None:\n        conn.execute(\n            \"UPDATE cart_items SET qty = qty + ? WHERE cart_id = ? AND product_id = ?\",\n            (item.qty, cart_id, item.product_id),\n        )\n    else:\n        conn.execute(\n            \"INSERT INTO cart_items (cart_id, product_id, qty) VALUES (?, ?, ?)\",\n            (cart_id, item.product_id, item.qty),\n        )"
+        }
+      ],
+      "started": 1797532170.098665,
+      "finished": 1797532172.270601,
+      "tokens": 240,
+      "error": null
+    },
+    {
+      "agent": "agent-8",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    if existing is not None:\n        conn.execute(\n            \"INSERT INTO cart_items (cart_id, product_id, qty) VALUES (?, ?, ?)\",\n            (cart_id, item.product_id, item.qty),\n        )\n    else:\n        conn.execute(\n            \"UPDATE cart_items SET qty = qty + ? WHERE cart_id = ? AND product_id = ?\",\n            (item.qty, cart_id, item.product_id),\n        )",
+          "new": "    if existing is not None:\n        conn.execute(\n            \"UPDATE cart_items SET qty = qty + ? WHERE cart_id = ? AND product_id = ?\",\n            (item.qty, cart_id, item.product_id),\n        )\n    else:\n        conn.execute(\n            \"INSERT INTO cart_items (cart_id, product_id, qty) VALUES (?, ?, ?)\",\n            (cart_id, item.product_id, item.qty),\n        )"
+        }
+      ],
+      "started": 1797532170.101821,
+      "finished": 1797532172.600275,
+      "tokens": 240,
+      "error": null
+    },
+    {
+      "agent": "agent-2",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    if existing is not None:\n        conn.execute(\n            \"INSERT INTO cart_items (cart_id, product_id, qty) VALUES (?, ?, ?)\",\n            (cart_id, item.product_id, item.qty),\n        )\n    else:\n        conn.execute(\n            \"UPDATE cart_items SET qty = qty + ? WHERE cart_id = ? AND product_id = ?\",\n            (item.qty, cart_id, item.product_id),\n        )",
+          "new": "    if existing is not None:\n        conn.execute(\n            \"UPDATE cart_items SET qty = qty + ? WHERE cart_id = ? AND product_id = ?\",\n            (item.qty, cart_id, item.product_id),\n        )\n    else:\n        conn.execute(\n            \"INSERT INTO cart_items (cart_id, product_id, qty) VALUES (?, ?, ?)\",\n            (cart_id, item.product_id, item.qty),\n        )"
+        }
+      ],
+      "started": 1797532170.094518,
+      "finished": 1797532173.300718,
+      "tokens": 240,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-3",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-4",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-5",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-1",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-6",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": true,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {},
+      "passed": true,
+      "ms": 1006
+    }
+  ],
+  "timings": {
+    "inject": 948,
+    "detect": 1014,
+    "first_candidate": 2810,
+    "verified": 4223,
+    "swapped": 4223
+  },
+  "failed_requests": 0,
+  "total_requests": 474,
+  "escalated": false,
+  "models": [
+    "firerouter"
+  ]
+}

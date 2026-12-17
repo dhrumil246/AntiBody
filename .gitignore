@@ -5,3 +5,4 @@ __pycache__/
 .pytest_cache/
 runs/tmp/
 docs/superpowers/
+docs/video-script.md

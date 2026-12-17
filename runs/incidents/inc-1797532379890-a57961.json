@@ -1,0 +1,349 @@
+{
+  "incident": {
+    "id": "inc-1797532379890-a57961",
+    "deploy_id": "wishlist-38f11a50",
+    "detected_at": 1797532379.8906019,
+    "samples": [
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/7484",
+        "body": null,
+        "status": 200,
+        "response": "null",
+        "invariant": "line_total",
+        "ok": false,
+        "detail": "line_cents == unit_cents * qty",
+        "seed": 81314721
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/7484",
+        "body": null,
+        "status": 200,
+        "response": "null",
+        "invariant": "subtotal",
+        "ok": false,
+        "detail": "expected 0",
+        "seed": 81314721
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/7484",
+        "body": null,
+        "status": 200,
+        "response": "null",
+        "invariant": "discount",
+        "ok": false,
+        "detail": "expected 0",
+        "seed": 81314721
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/7484",
+        "body": null,
+        "status": 200,
+        "response": "null",
+        "invariant": "tax",
+        "ok": false,
+        "detail": "expected 0",
+        "seed": 81314721
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/7484",
+        "body": null,
+        "status": 200,
+        "response": "null",
+        "invariant": "total",
+        "ok": false,
+        "detail": "expected 0",
+        "seed": 81314721
+      }
+    ],
+    "log_tail": ""
+  },
+  "deploy": {
+    "id": "wishlist-38f11a50",
+    "feature": "wishlist",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_WISHLIST: dict[str, list[int]] = {}\n\n\n@app.post(\"/wishlist/{user}\")\ndef add_wishlist(user: str, body: dict):\n    product_id = body.get(\"product_id\")\n    conn = db.connect(db_path())\n    prod = conn.execute(\"SELECT id FROM products WHERE id = ?\", (product_id,)).fetchone()\n    conn.close()\n    if prod is None:\n        raise HTTPException(status_code=404, detail=\"product not found\")\n    ids = _WISHLIST.setdefault(user, [])\n    if product_id not in ids:\n        ids.append(product_id)\n    return ids\n\n\n@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    return _WISHLIST.get(user, [])\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/app.py",
+      "line": 50,
+      "operator": "delete_stmt",
+      "before": "    return {\n        \"items\": items,\n        \"subtotal_cents\": sub,\n        \"discount_cents\": disc,\n        \"tax_cents\": tax_cents,\n        \"total_cents\": tot,\n    }\n",
+      "after": "    pass\n",
+      "edit": {
+        "path": "shop/app.py",
+        "old": "    return {\n        \"items\": items,\n        \"subtotal_cents\": sub,\n        \"discount_cents\": disc,\n        \"tax_cents\": tax_cents,\n        \"total_cents\": tot,\n    }\n",
+        "new": "    pass\n"
+      }
+    },
+    "version_dir": "runs/tmp/versions/inject-wishlist-38f11a50-4"
+  },
+  "winner": {
+    "agent": "agent-6",
+    "model": "nexus",
+    "edits": [
+      {
+        "path": "shop/app.py",
+        "old": "    tot = pricing.total(sub, disc, tax_cents)\n    pass\n",
+        "new": "    tot = pricing.total(sub, disc, tax_cents)\n    return {\n        \"items\": items,\n        \"subtotal_cents\": sub,\n        \"discount_cents\": disc,\n        \"tax_cents\": tax_cents,\n        \"total_cents\": tot,\n    }\n"
+      }
+    ],
+    "started": 1797532379.8973289,
+    "finished": 1797532381.251733,
+    "tokens": 111,
+    "error": null
+  },
+  "candidates": [
+    {
+      "agent": "agent-6",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    tot = pricing.total(sub, disc, tax_cents)\n    pass\n",
+          "new": "    tot = pricing.total(sub, disc, tax_cents)\n    return {\n        \"items\": items,\n        \"subtotal_cents\": sub,\n        \"discount_cents\": disc,\n        \"tax_cents\": tax_cents,\n        \"total_cents\": tot,\n    }\n"
+        }
+      ],
+      "started": 1797532379.8973289,
+      "finished": 1797532381.251733,
+      "tokens": 111,
+      "error": null
+    },
+    {
+      "agent": "agent-3",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    tot = pricing.total(sub, disc, tax_cents)\n    pass\n",
+          "new": "    tot = pricing.total(sub, disc, tax_cents)\n    return {\n        \"items\": items,\n        \"subtotal_cents\": sub,\n        \"discount_cents\": disc,\n        \"tax_cents\": tax_cents,\n        \"total_cents\": tot,\n    }\n"
+        }
+      ],
+      "started": 1797532379.8940952,
+      "finished": 1797532381.4097579,
+      "tokens": 111,
+      "error": null
+    },
+    {
+      "agent": "agent-5",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    tot = pricing.total(sub, disc, tax_cents)\n    pass\n",
+          "new": "    tot = pricing.total(sub, disc, tax_cents)\n    return {\n        \"items\": items,\n        \"subtotal_cents\": sub,\n        \"discount_cents\": disc,\n        \"tax_cents\": tax_cents,\n        \"total_cents\": tot,\n    }\n"
+        }
+      ],
+      "started": 1797532379.896342,
+      "finished": 1797532381.4342048,
+      "tokens": 111,
+      "error": null
+    },
+    {
+      "agent": "agent-8",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    tot = pricing.total(sub, disc, tax_cents)\n    pass\n",
+          "new": "    tot = pricing.total(sub, disc, tax_cents)\n    return {\n        \"items\": items,\n        \"subtotal_cents\": sub,\n        \"discount_cents\": disc,\n        \"tax_cents\": tax_cents,\n        \"total_cents\": tot,\n    }\n"
+        }
+      ],
+      "started": 1797532379.899429,
+      "finished": 1797532381.436615,
+      "tokens": 111,
+      "error": null
+    },
+    {
+      "agent": "agent-1",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    tot = pricing.total(sub, disc, tax_cents)\n    pass\n",
+          "new": "    tot = pricing.total(sub, disc, tax_cents)\n    return {\n        \"items\": items,\n        \"subtotal_cents\": sub,\n        \"discount_cents\": disc,\n        \"tax_cents\": tax_cents,\n        \"total_cents\": tot,\n    }\n"
+        }
+      ],
+      "started": 1797532379.891262,
+      "finished": 1797532381.494806,
+      "tokens": 111,
+      "error": null
+    },
+    {
+      "agent": "agent-4",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    tot = pricing.total(sub, disc, tax_cents)\n    pass\n",
+          "new": "    tot = pricing.total(sub, disc, tax_cents)\n    return {\n        \"items\": items,\n        \"subtotal_cents\": sub,\n        \"discount_cents\": disc,\n        \"tax_cents\": tax_cents,\n        \"total_cents\": tot,\n    }\n"
+        }
+      ],
+      "started": 1797532379.895155,
+      "finished": 1797532381.6412811,
+      "tokens": 111,
+      "error": null
+    },
+    {
+      "agent": "agent-2",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    tot = pricing.total(sub, disc, tax_cents)\n    pass\n",
+          "new": "    tot = pricing.total(sub, disc, tax_cents)\n    return {\n        \"items\": items,\n        \"subtotal_cents\": sub,\n        \"discount_cents\": disc,\n        \"tax_cents\": tax_cents,\n        \"total_cents\": tot,\n    }\n"
+        }
+      ],
+      "started": 1797532379.892998,
+      "finished": 1797532381.857239,
+      "tokens": 111,
+      "error": null
+    },
+    {
+      "agent": "agent-7",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    tot = pricing.total(sub, disc, tax_cents)\n    pass\n",
+          "new": "    tot = pricing.total(sub, disc, tax_cents)\n    return {\n        \"items\": items,\n        \"subtotal_cents\": sub,\n        \"discount_cents\": disc,\n        \"tax_cents\": tax_cents,\n        \"total_cents\": tot,\n    }\n"
+        }
+      ],
+      "started": 1797532379.898371,
+      "finished": 1797532382.340385,
+      "tokens": 111,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-5",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-8",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-1",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-4",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-2",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-7",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-6",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": true,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {},
+      "passed": true,
+      "ms": 1248
+    }
+  ],
+  "timings": {
+    "inject": 3307,
+    "detect": 3483,
+    "first_candidate": 4844,
+    "verified": 6205,
+    "swapped": 6205
+  },
+  "failed_requests": 7,
+  "total_requests": 226,
+  "escalated": false,
+  "models": [
+    "nexus"
+  ]
+}

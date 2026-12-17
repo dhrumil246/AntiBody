@@ -1,0 +1,333 @@
+{
+  "incident": {
+    "id": "inc-1797532191492-3afcd6",
+    "deploy_id": "gift_cards-26955d81",
+    "detected_at": 1797532191.492788,
+    "samples": [
+      {
+        "journey": "checkout",
+        "method": "GET",
+        "path": "/products",
+        "body": null,
+        "status": 0,
+        "response": "",
+        "invariant": "status",
+        "ok": false,
+        "detail": "no products",
+        "seed": 799160597
+      },
+      {
+        "journey": "gift_card",
+        "method": "GET",
+        "path": "/products",
+        "body": null,
+        "status": 0,
+        "response": "",
+        "invariant": "status",
+        "ok": false,
+        "detail": "no products",
+        "seed": 53517022
+      }
+    ],
+    "log_tail": ""
+  },
+  "deploy": {
+    "id": "gift_cards-26955d81",
+    "feature": "gift_cards",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "    # @anchor:cart_total\n    tax_cents = pricing.tax(sub - disc)\n    tot = pricing.total(sub, disc, tax_cents)\n",
+        "new": "    # @anchor:cart_total\n    gift_cents = min(_GIFT_APPLIED.get(cart_id, 0), sub - disc)\n    tax_cents = pricing.tax(sub - disc - gift_cents)\n    tot = max(0, pricing.total(sub, disc, tax_cents) - gift_cents)\n"
+      },
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_GIFT_APPLIED: dict[int, int] = {}\nGIFT_CODES = {\"GIFT10\": 1000, \"GIFT50\": 5000}\n\n\n@app.post(\"/cart/{cart_id}/gift-card\")\ndef apply_gift_card(cart_id: int, body: dict):\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)\n    code = body.get(\"code\")\n    if code not in GIFT_CODES:\n        conn.close()\n        raise HTTPException(status_code=404, detail=\"unknown gift card\")\n    _GIFT_APPLIED[cart_id] = GIFT_CODES[code]\n    view = cart_view(conn, cart_id)\n    conn.close()\n    return view\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/app.py",
+      "line": 75,
+      "operator": "delete_stmt",
+      "before": "    return [dict(r) for r in rows]\n",
+      "after": "    pass\n",
+      "edit": {
+        "path": "shop/app.py",
+        "old": "    return [dict(r) for r in rows]\n",
+        "new": "    pass\n"
+      }
+    },
+    "version_dir": "runs/tmp/versions/inject-gift_cards-26955d81-0"
+  },
+  "winner": {
+    "agent": "agent-7",
+    "model": "firerouter",
+    "edits": [
+      {
+        "path": "shop/app.py",
+        "old": "    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products ORDER BY id\").fetchall()\n    conn.close()\n    pass\n",
+        "new": "    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products ORDER BY id\").fetchall()\n    conn.close()\n    return [dict(r) for r in rows]\n"
+      }
+    ],
+    "started": 1797532191.5009851,
+    "finished": 1797532193.2548711,
+    "tokens": 111,
+    "error": null
+  },
+  "candidates": [
+    {
+      "agent": "agent-7",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products ORDER BY id\").fetchall()\n    conn.close()\n    pass\n",
+          "new": "    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products ORDER BY id\").fetchall()\n    conn.close()\n    return [dict(r) for r in rows]\n"
+        }
+      ],
+      "started": 1797532191.5009851,
+      "finished": 1797532193.2548711,
+      "tokens": 111,
+      "error": null
+    },
+    {
+      "agent": "agent-1",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products ORDER BY id\").fetchall()\n    conn.close()\n    pass\n",
+          "new": "    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products ORDER BY id\").fetchall()\n    conn.close()\n    return [dict(r) for r in rows]\n"
+        }
+      ],
+      "started": 1797532191.493361,
+      "finished": 1797532193.282655,
+      "tokens": 111,
+      "error": null
+    },
+    {
+      "agent": "agent-6",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products ORDER BY id\").fetchall()\n    conn.close()\n    pass\n",
+          "new": "    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products ORDER BY id\").fetchall()\n    conn.close()\n    return [dict(r) for r in rows]\n"
+        }
+      ],
+      "started": 1797532191.4993632,
+      "finished": 1797532193.2845702,
+      "tokens": 111,
+      "error": null
+    },
+    {
+      "agent": "agent-4",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products ORDER BY id\").fetchall()\n    conn.close()\n    pass\n",
+          "new": "    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products ORDER BY id\").fetchall()\n    conn.close()\n    return [dict(r) for r in rows]\n"
+        }
+      ],
+      "started": 1797532191.4972448,
+      "finished": 1797532193.3127801,
+      "tokens": 111,
+      "error": null
+    },
+    {
+      "agent": "agent-8",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products ORDER BY id\").fetchall()\n    conn.close()\n    pass\n",
+          "new": "    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products ORDER BY id\").fetchall()\n    conn.close()\n    return [dict(r) for r in rows]\n"
+        }
+      ],
+      "started": 1797532191.502409,
+      "finished": 1797532193.340107,
+      "tokens": 111,
+      "error": null
+    },
+    {
+      "agent": "agent-5",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products ORDER BY id\").fetchall()\n    conn.close()\n    pass\n",
+          "new": "    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products ORDER BY id\").fetchall()\n    conn.close()\n    return [dict(r) for r in rows]\n"
+        }
+      ],
+      "started": 1797532191.498358,
+      "finished": 1797532193.391417,
+      "tokens": 111,
+      "error": null
+    },
+    {
+      "agent": "agent-3",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products ORDER BY id\").fetchall()\n    conn.close()\n    pass\n",
+          "new": "    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products ORDER BY id\").fetchall()\n    conn.close()\n    return [dict(r) for r in rows]\n"
+        }
+      ],
+      "started": 1797532191.496087,
+      "finished": 1797532193.8074071,
+      "tokens": 111,
+      "error": null
+    },
+    {
+      "agent": "agent-2",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products ORDER BY id\").fetchall()\n    conn.close()\n    pass\n",
+          "new": "    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products ORDER BY id\").fetchall()\n    conn.close()\n    return [dict(r) for r in rows]\n"
+        }
+      ],
+      "started": 1797532191.495004,
+      "finished": 1797532193.882812,
+      "tokens": 111,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-6",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-1",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-8",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-4",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-3",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-5",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-2",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-7",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": true,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {},
+      "passed": true,
+      "ms": 1014
+    }
+  ],
+  "timings": {
+    "inject": 939,
+    "detect": 973,
+    "first_candidate": 2735,
+    "verified": 3750,
+    "swapped": 3750
+  },
+  "failed_requests": 0,
+  "total_requests": 137,
+  "escalated": false,
+  "models": [
+    "firerouter"
+  ]
+}

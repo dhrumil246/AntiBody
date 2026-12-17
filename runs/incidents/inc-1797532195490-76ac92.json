@@ -1,0 +1,364 @@
+{
+  "incident": {
+    "id": "inc-1797532195490-76ac92",
+    "deploy_id": "reviews-0787272e",
+    "detected_at": 1797532195.490962,
+    "samples": [
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/5239",
+        "body": null,
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "line_total",
+        "ok": false,
+        "detail": "line_cents == unit_cents * qty",
+        "seed": 1071904755
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/5239",
+        "body": null,
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "subtotal",
+        "ok": false,
+        "detail": "expected 0",
+        "seed": 1071904755
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/5239",
+        "body": null,
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "discount",
+        "ok": false,
+        "detail": "expected 0",
+        "seed": 1071904755
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/5239",
+        "body": null,
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "tax",
+        "ok": false,
+        "detail": "expected 0",
+        "seed": 1071904755
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/5239",
+        "body": null,
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "total",
+        "ok": false,
+        "detail": "expected 0",
+        "seed": 1071904755
+      }
+    ],
+    "log_tail": ""
+  },
+  "deploy": {
+    "id": "reviews-0787272e",
+    "feature": "reviews",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_REVIEWS: dict[int, list[int]] = {}\n\n\ndef _review_summary(product_id: int) -> dict:\n    ratings = _REVIEWS.get(product_id, [])\n    count = len(ratings)\n    avg = round(sum(ratings) / count, 2) if count else 0.0\n    return {\"count\": count, \"avg\": avg}\n\n\n@app.post(\"/products/{product_id}/reviews\")\ndef add_review(product_id: int, body: dict):\n    rating = body.get(\"rating\")\n    conn = db.connect(db_path())\n    prod = conn.execute(\"SELECT id FROM products WHERE id = ?\", (product_id,)).fetchone()\n    conn.close()\n    if prod is None:\n        raise HTTPException(status_code=404, detail=\"product not found\")\n    if not isinstance(rating, int) or isinstance(rating, bool) or rating < 1 or rating > 5:\n        raise HTTPException(status_code=400, detail=\"rating must be 1..5\")\n    _REVIEWS.setdefault(product_id, []).append(rating)\n    return _review_summary(product_id)\n\n\n@app.get(\"/products/{product_id}/reviews\")\ndef get_reviews(product_id: int):\n    return _review_summary(product_id)\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/app.py",
+      "line": 92,
+      "operator": "delete_stmt",
+      "before": "    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n    conn.commit()\n    cart_id = cur.lastrowid\n",
+      "after": "    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n    pass\n    cart_id = cur.lastrowid\n",
+      "edit": {
+        "path": "shop/app.py",
+        "old": "    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n    conn.commit()\n    cart_id = cur.lastrowid\n",
+        "new": "    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n    pass\n    cart_id = cur.lastrowid\n"
+      }
+    },
+    "version_dir": "runs/tmp/versions/inject-reviews-0787272e-0"
+  },
+  "winner": {
+    "agent": "agent-5",
+    "model": "firerouter",
+    "edits": [
+      {
+        "path": "shop/app.py",
+        "old": "    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n    pass\n    cart_id = cur.lastrowid\n    conn.close()",
+        "new": "    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n    conn.commit()\n    cart_id = cur.lastrowid\n    conn.close()"
+      }
+    ],
+    "started": 1797532195.496639,
+    "finished": 1797532197.172968,
+    "tokens": 91,
+    "error": null
+  },
+  "candidates": [
+    {
+      "agent": "agent-2",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n    pass\n    cart_id = cur.lastrowid\n    conn.close()",
+          "new": "    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n    cart_id = cur.lastrowid\n    conn.commit()\n    conn.close()"
+        }
+      ],
+      "started": 1797532195.493349,
+      "finished": 1797532197.080893,
+      "tokens": 91,
+      "error": null
+    },
+    {
+      "agent": "agent-5",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n    pass\n    cart_id = cur.lastrowid\n    conn.close()",
+          "new": "    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n    conn.commit()\n    cart_id = cur.lastrowid\n    conn.close()"
+        }
+      ],
+      "started": 1797532195.496639,
+      "finished": 1797532197.172968,
+      "tokens": 91,
+      "error": null
+    },
+    {
+      "agent": "agent-7",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n    pass\n    cart_id = cur.lastrowid\n    conn.close()",
+          "new": "    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n    cart_id = cur.lastrowid\n    conn.commit()\n    conn.close()"
+        }
+      ],
+      "started": 1797532195.498671,
+      "finished": 1797532197.201303,
+      "tokens": 91,
+      "error": null
+    },
+    {
+      "agent": "agent-4",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n    pass\n    cart_id = cur.lastrowid\n    conn.close()",
+          "new": "    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n    cart_id = cur.lastrowid\n    conn.commit()\n    conn.close()"
+        }
+      ],
+      "started": 1797532195.495669,
+      "finished": 1797532197.2020721,
+      "tokens": 91,
+      "error": null
+    },
+    {
+      "agent": "agent-8",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n    pass\n    cart_id = cur.lastrowid\n    conn.close()",
+          "new": "    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n    cart_id = cur.lastrowid\n    conn.commit()\n    conn.close()"
+        }
+      ],
+      "started": 1797532195.4995751,
+      "finished": 1797532197.604162,
+      "tokens": 91,
+      "error": null
+    },
+    {
+      "agent": "agent-6",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n    pass\n    cart_id = cur.lastrowid\n    conn.close()",
+          "new": "    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n    cart_id = cur.lastrowid\n    conn.commit()\n    conn.close()"
+        }
+      ],
+      "started": 1797532195.497673,
+      "finished": 1797532197.6048799,
+      "tokens": 91,
+      "error": null
+    },
+    {
+      "agent": "agent-3",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n    pass\n    cart_id = cur.lastrowid\n    conn.close()",
+          "new": "    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n    cart_id = cur.lastrowid\n    conn.commit()\n    conn.close()"
+        }
+      ],
+      "started": 1797532195.494348,
+      "finished": 1797532197.703105,
+      "tokens": 91,
+      "error": null
+    },
+    {
+      "agent": "agent-1",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n    pass\n    cart_id = cur.lastrowid\n    conn.close()",
+          "new": "    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n    cart_id = cur.lastrowid\n    conn.commit()\n    conn.close()"
+        }
+      ],
+      "started": 1797532195.491738,
+      "finished": 1797532197.773449,
+      "tokens": 85,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-2",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-7",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-8",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-4",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-6",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-3",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-1",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-5",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": true,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {},
+      "passed": true,
+      "ms": 1020
+    }
+  ],
+  "timings": {
+    "inject": 921,
+    "detect": 980,
+    "first_candidate": 2570,
+    "verified": 3683,
+    "swapped": 3683
+  },
+  "failed_requests": 0,
+  "total_requests": 405,
+  "escalated": false,
+  "models": [
+    "firerouter"
+  ]
+}

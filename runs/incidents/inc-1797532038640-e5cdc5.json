@@ -1,0 +1,364 @@
+{
+  "incident": {
+    "id": "inc-1797532038640-e5cdc5",
+    "deploy_id": "wishlist-775740dd",
+    "detected_at": 1797532038.6408808,
+    "samples": [
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/3435",
+        "body": null,
+        "status": 500,
+        "response": "Internal Server Error",
+        "invariant": "line_total",
+        "ok": false,
+        "detail": "line_cents == unit_cents * qty",
+        "seed": 1827013069
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/3435",
+        "body": null,
+        "status": 500,
+        "response": "Internal Server Error",
+        "invariant": "subtotal",
+        "ok": false,
+        "detail": "expected 0",
+        "seed": 1827013069
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/3435",
+        "body": null,
+        "status": 500,
+        "response": "Internal Server Error",
+        "invariant": "discount",
+        "ok": false,
+        "detail": "expected 0",
+        "seed": 1827013069
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/3435",
+        "body": null,
+        "status": 500,
+        "response": "Internal Server Error",
+        "invariant": "tax",
+        "ok": false,
+        "detail": "expected 0",
+        "seed": 1827013069
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/3435",
+        "body": null,
+        "status": 500,
+        "response": "Internal Server Error",
+        "invariant": "total",
+        "ok": false,
+        "detail": "expected 0",
+        "seed": 1827013069
+      }
+    ],
+    "log_tail": ""
+  },
+  "deploy": {
+    "id": "wishlist-775740dd",
+    "feature": "wishlist",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_WISHLIST: dict[str, list[int]] = {}\n\n\n@app.post(\"/wishlist/{user}\")\ndef add_wishlist(user: str, body: dict):\n    product_id = body.get(\"product_id\")\n    conn = db.connect(db_path())\n    prod = conn.execute(\"SELECT id FROM products WHERE id = ?\", (product_id,)).fetchone()\n    conn.close()\n    if prod is None:\n        raise HTTPException(status_code=404, detail=\"product not found\")\n    ids = _WISHLIST.setdefault(user, [])\n    if product_id not in ids:\n        ids.append(product_id)\n    return ids\n\n\n@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    return _WISHLIST.get(user, [])\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/app.py",
+      "line": 30,
+      "operator": "sql_clause",
+      "before": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci \"\n        \"JOIN products p ON p.id = ci.product_id WHERE ci.cart_id = ? ORDER BY ci.product_id\",\n",
+      "after": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id ORDER BY ci.product_id\",\n",
+      "edit": {
+        "path": "shop/app.py",
+        "old": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci \"\n        \"JOIN products p ON p.id = ci.product_id WHERE ci.cart_id = ? ORDER BY ci.product_id\",\n",
+        "new": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id ORDER BY ci.product_id\",\n"
+      }
+    },
+    "version_dir": "runs/tmp/versions/inject-wishlist-775740dd-3"
+  },
+  "winner": {
+    "agent": "agent-2",
+    "model": "nexus",
+    "edits": [
+      {
+        "path": "shop/app.py",
+        "old": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id ORDER BY ci.product_id\",\n        (cart_id,),",
+        "new": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id WHERE ci.cart_id = ? ORDER BY ci.product_id\",\n        (cart_id,),"
+      }
+    ],
+    "started": 1797532038.643492,
+    "finished": 1797532039.9492538,
+    "tokens": 118,
+    "error": null
+  },
+  "candidates": [
+    {
+      "agent": "agent-8",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id ORDER BY ci.product_id\",\n        (cart_id,),",
+          "new": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id WHERE ci.cart_id = ? ORDER BY ci.product_id\",\n        (cart_id,),"
+        }
+      ],
+      "started": 1797532038.650849,
+      "finished": 1797532039.913346,
+      "tokens": 118,
+      "error": null
+    },
+    {
+      "agent": "agent-2",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id ORDER BY ci.product_id\",\n        (cart_id,),",
+          "new": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id WHERE ci.cart_id = ? ORDER BY ci.product_id\",\n        (cart_id,),"
+        }
+      ],
+      "started": 1797532038.643492,
+      "finished": 1797532039.9492538,
+      "tokens": 118,
+      "error": null
+    },
+    {
+      "agent": "agent-7",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id ORDER BY ci.product_id\",\n        (cart_id,),",
+          "new": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id WHERE ci.cart_id = ? ORDER BY ci.product_id\",\n        (cart_id,),"
+        }
+      ],
+      "started": 1797532038.6494231,
+      "finished": 1797532039.980135,
+      "tokens": 118,
+      "error": null
+    },
+    {
+      "agent": "agent-5",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "\"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id ORDER BY ci.product_id\",\n        (cart_id,),",
+          "new": "\"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id WHERE ci.cart_id = ? ORDER BY ci.product_id\",\n        (cart_id,),"
+        }
+      ],
+      "started": 1797532038.6468658,
+      "finished": 1797532040.022312,
+      "tokens": 116,
+      "error": null
+    },
+    {
+      "agent": "agent-1",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id ORDER BY ci.product_id\",\n        (cart_id,),",
+          "new": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id WHERE ci.cart_id = ? ORDER BY ci.product_id\",\n        (cart_id,),"
+        }
+      ],
+      "started": 1797532038.641644,
+      "finished": 1797532040.093201,
+      "tokens": 118,
+      "error": null
+    },
+    {
+      "agent": "agent-4",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id ORDER BY ci.product_id\",\n        (cart_id,),",
+          "new": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id WHERE ci.cart_id = ? ORDER BY ci.product_id\",\n        (cart_id,),"
+        }
+      ],
+      "started": 1797532038.645768,
+      "finished": 1797532040.106969,
+      "tokens": 118,
+      "error": null
+    },
+    {
+      "agent": "agent-6",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id ORDER BY ci.product_id\",\n        (cart_id,),",
+          "new": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id WHERE ci.cart_id = ? ORDER BY ci.product_id\",\n        (cart_id,),"
+        }
+      ],
+      "started": 1797532038.64813,
+      "finished": 1797532040.929873,
+      "tokens": 118,
+      "error": null
+    },
+    {
+      "agent": "agent-3",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id ORDER BY ci.product_id\",\n        (cart_id,),",
+          "new": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id WHERE ci.cart_id = ? ORDER BY ci.product_id\",\n        (cart_id,),"
+        }
+      ],
+      "started": 1797532038.6447139,
+      "finished": 1797532040.935251,
+      "tokens": 118,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-8",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-7",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-5",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-1",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-6",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-4",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-3",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-2",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": true,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {},
+      "passed": true,
+      "ms": 1460
+    }
+  ],
+  "timings": {
+    "inject": 2737,
+    "detect": 2797,
+    "first_candidate": 4069,
+    "verified": 5566,
+    "swapped": 5566
+  },
+  "failed_requests": 22,
+  "total_requests": 163,
+  "escalated": false,
+  "models": [
+    "nexus"
+  ]
+}

@@ -1,0 +1,364 @@
+{
+  "incident": {
+    "id": "inc-1797532200958-3a4396",
+    "deploy_id": "reviews-ee76f072",
+    "detected_at": 1797532200.958715,
+    "samples": [
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/5239",
+        "body": null,
+        "status": 500,
+        "response": "Internal Server Error",
+        "invariant": "line_total",
+        "ok": false,
+        "detail": "line_cents == unit_cents * qty",
+        "seed": 696834096
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/5239",
+        "body": null,
+        "status": 500,
+        "response": "Internal Server Error",
+        "invariant": "subtotal",
+        "ok": false,
+        "detail": "expected 0",
+        "seed": 696834096
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/5239",
+        "body": null,
+        "status": 500,
+        "response": "Internal Server Error",
+        "invariant": "discount",
+        "ok": false,
+        "detail": "expected 0",
+        "seed": 696834096
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/5239",
+        "body": null,
+        "status": 500,
+        "response": "Internal Server Error",
+        "invariant": "tax",
+        "ok": false,
+        "detail": "expected 0",
+        "seed": 696834096
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/5239",
+        "body": null,
+        "status": 500,
+        "response": "Internal Server Error",
+        "invariant": "total",
+        "ok": false,
+        "detail": "expected 0",
+        "seed": 696834096
+      }
+    ],
+    "log_tail": ""
+  },
+  "deploy": {
+    "id": "reviews-ee76f072",
+    "feature": "reviews",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_REVIEWS: dict[int, list[int]] = {}\n\n\ndef _review_summary(product_id: int) -> dict:\n    ratings = _REVIEWS.get(product_id, [])\n    count = len(ratings)\n    avg = round(sum(ratings) / count, 2) if count else 0.0\n    return {\"count\": count, \"avg\": avg}\n\n\n@app.post(\"/products/{product_id}/reviews\")\ndef add_review(product_id: int, body: dict):\n    rating = body.get(\"rating\")\n    conn = db.connect(db_path())\n    prod = conn.execute(\"SELECT id FROM products WHERE id = ?\", (product_id,)).fetchone()\n    conn.close()\n    if prod is None:\n        raise HTTPException(status_code=404, detail=\"product not found\")\n    if not isinstance(rating, int) or isinstance(rating, bool) or rating < 1 or rating > 5:\n        raise HTTPException(status_code=400, detail=\"rating must be 1..5\")\n    _REVIEWS.setdefault(product_id, []).append(rating)\n    return _review_summary(product_id)\n\n\n@app.get(\"/products/{product_id}/reviews\")\ndef get_reviews(product_id: int):\n    return _review_summary(product_id)\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/app.py",
+      "line": 134,
+      "operator": "delete_stmt",
+      "before": "def get_cart(cart_id: int):\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)\n",
+      "after": "def get_cart(cart_id: int):\n    pass\n    _cart_or_404(conn, cart_id)\n",
+      "edit": {
+        "path": "shop/app.py",
+        "old": "def get_cart(cart_id: int):\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)\n",
+        "new": "def get_cart(cart_id: int):\n    pass\n    _cart_or_404(conn, cart_id)\n"
+      }
+    },
+    "version_dir": "runs/tmp/versions/inject-reviews-ee76f072-2"
+  },
+  "winner": {
+    "agent": "agent-6",
+    "model": "firerouter",
+    "edits": [
+      {
+        "path": "shop/app.py",
+        "old": "def get_cart(cart_id: int):\n    pass\n    _cart_or_404(conn, cart_id)",
+        "new": "def get_cart(cart_id: int):\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)"
+      }
+    ],
+    "started": 1797532200.9663339,
+    "finished": 1797532202.646506,
+    "tokens": 85,
+    "error": null
+  },
+  "candidates": [
+    {
+      "agent": "agent-6",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "def get_cart(cart_id: int):\n    pass\n    _cart_or_404(conn, cart_id)",
+          "new": "def get_cart(cart_id: int):\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)"
+        }
+      ],
+      "started": 1797532200.9663339,
+      "finished": 1797532202.646506,
+      "tokens": 85,
+      "error": null
+    },
+    {
+      "agent": "agent-8",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "def get_cart(cart_id: int):\n    pass\n    _cart_or_404(conn, cart_id)",
+          "new": "def get_cart(cart_id: int):\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)"
+        }
+      ],
+      "started": 1797532200.9688551,
+      "finished": 1797532202.677859,
+      "tokens": 85,
+      "error": null
+    },
+    {
+      "agent": "agent-3",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "def get_cart(cart_id: int):\n    pass\n    _cart_or_404(conn, cart_id)",
+          "new": "def get_cart(cart_id: int):\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)"
+        }
+      ],
+      "started": 1797532200.962803,
+      "finished": 1797532202.703645,
+      "tokens": 80,
+      "error": null
+    },
+    {
+      "agent": "agent-1",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "def get_cart(cart_id: int):\n    pass\n    _cart_or_404(conn, cart_id)",
+          "new": "def get_cart(cart_id: int):\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)"
+        }
+      ],
+      "started": 1797532200.959254,
+      "finished": 1797532202.781596,
+      "tokens": 85,
+      "error": null
+    },
+    {
+      "agent": "agent-5",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "def get_cart(cart_id: int):\n    pass\n    _cart_or_404(conn, cart_id)",
+          "new": "def get_cart(cart_id: int):\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)"
+        }
+      ],
+      "started": 1797532200.9652438,
+      "finished": 1797532202.788592,
+      "tokens": 85,
+      "error": null
+    },
+    {
+      "agent": "agent-2",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "def get_cart(cart_id: int):\n    pass\n    _cart_or_404(conn, cart_id)",
+          "new": "def get_cart(cart_id: int):\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)"
+        }
+      ],
+      "started": 1797532200.961613,
+      "finished": 1797532202.8615491,
+      "tokens": 85,
+      "error": null
+    },
+    {
+      "agent": "agent-4",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "def get_cart(cart_id: int):\n    pass\n    _cart_or_404(conn, cart_id)",
+          "new": "def get_cart(cart_id: int):\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)"
+        }
+      ],
+      "started": 1797532200.964024,
+      "finished": 1797532202.958851,
+      "tokens": 85,
+      "error": null
+    },
+    {
+      "agent": "agent-7",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "def get_cart(cart_id: int):\n    pass\n    _cart_or_404(conn, cart_id)",
+          "new": "def get_cart(cart_id: int):\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)"
+        }
+      ],
+      "started": 1797532200.967489,
+      "finished": 1797532203.163306,
+      "tokens": 87,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-3",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-8",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-1",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-5",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-2",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-4",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-7",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-6",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": true,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {},
+      "passed": true,
+      "ms": 1093
+    }
+  ],
+  "timings": {
+    "inject": 2353,
+    "detect": 2387,
+    "first_candidate": 4075,
+    "verified": 5169,
+    "swapped": 5169
+  },
+  "failed_requests": 23,
+  "total_requests": 422,
+  "escalated": false,
+  "models": [
+    "firerouter"
+  ]
+}

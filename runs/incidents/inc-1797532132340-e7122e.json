@@ -1,0 +1,295 @@
+{
+  "incident": {
+    "id": "inc-1797532132340-e7122e",
+    "deploy_id": "wishlist-6b337bc1",
+    "detected_at": 1797532132.34008,
+    "samples": [
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/4525",
+        "body": null,
+        "status": 200,
+        "response": "{\"items\":[],\"subtotal_cents\":0,\"discount_cents\":0,\"tax_cents\":0,\"total_cents\":0}",
+        "invariant": "line_total",
+        "ok": false,
+        "detail": "line_cents == unit_cents * qty",
+        "seed": 2007964126
+      },
+      {
+        "journey": "checkout",
+        "method": "POST",
+        "path": "/cart/4527/checkout",
+        "body": null,
+        "status": 409,
+        "response": "{\"detail\":\"cart is empty\"}",
+        "invariant": "order_total",
+        "ok": false,
+        "detail": "expected 3240",
+        "seed": 411318529
+      },
+      {
+        "journey": "checkout",
+        "method": "GET",
+        "path": "/products",
+        "body": null,
+        "status": 409,
+        "response": "{\"detail\":\"cart is empty\"}",
+        "invariant": "stock_decrement",
+        "ok": false,
+        "detail": "expected stock -3",
+        "seed": 411318529
+      }
+    ],
+    "log_tail": ""
+  },
+  "deploy": {
+    "id": "wishlist-6b337bc1",
+    "feature": "wishlist",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_WISHLIST: dict[str, list[int]] = {}\n\n\n@app.post(\"/wishlist/{user}\")\ndef add_wishlist(user: str, body: dict):\n    product_id = body.get(\"product_id\")\n    conn = db.connect(db_path())\n    prod = conn.execute(\"SELECT id FROM products WHERE id = ?\", (product_id,)).fetchone()\n    conn.close()\n    if prod is None:\n        raise HTTPException(status_code=404, detail=\"product not found\")\n    ids = _WISHLIST.setdefault(user, [])\n    if product_id not in ids:\n        ids.append(product_id)\n    return ids\n\n\n@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    return _WISHLIST.get(user, [])\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/app.py",
+      "line": 113,
+      "operator": "off_by_one",
+      "before": "    if item.qty < 1 or new_qty > prod[\"stock\"]:\n",
+      "after": "    if item.qty < 2 or new_qty > prod[\"stock\"]:\n",
+      "edit": {
+        "path": "shop/app.py",
+        "old": "    if item.qty < 1 or new_qty > prod[\"stock\"]:\n",
+        "new": "    if item.qty < 2 or new_qty > prod[\"stock\"]:\n"
+      }
+    },
+    "version_dir": "runs/tmp/versions/inject-wishlist-6b337bc1-1"
+  },
+  "winner": {
+    "agent": "agent-1",
+    "model": "firerouter",
+    "edits": [
+      {
+        "path": "shop/app.py",
+        "old": "    if item.qty < 2 or new_qty > prod[\"stock\"]:",
+        "new": "    if item.qty < 1 or new_qty > prod[\"stock\"]:"
+      }
+    ],
+    "started": 1797532132.340669,
+    "finished": 1797532134.109163,
+    "tokens": 64,
+    "error": null
+  },
+  "candidates": [
+    {
+      "agent": "agent-1",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    if item.qty < 2 or new_qty > prod[\"stock\"]:",
+          "new": "    if item.qty < 1 or new_qty > prod[\"stock\"]:"
+        }
+      ],
+      "started": 1797532132.340669,
+      "finished": 1797532134.109163,
+      "tokens": 64,
+      "error": null
+    },
+    {
+      "agent": "agent-3",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    if item.qty < 2 or new_qty > prod[\"stock\"]:",
+          "new": "    if item.qty < 1 or new_qty > prod[\"stock\"]:"
+        }
+      ],
+      "started": 1797532132.3433778,
+      "finished": 1797532134.155777,
+      "tokens": 64,
+      "error": null
+    },
+    {
+      "agent": "agent-7",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    if item.qty < 2 or new_qty > prod[\"stock\"]:",
+          "new": "    if item.qty < 1 or new_qty > prod[\"stock\"]:"
+        }
+      ],
+      "started": 1797532132.349129,
+      "finished": 1797532134.820885,
+      "tokens": 59,
+      "error": null
+    },
+    {
+      "agent": "agent-6",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    if item.qty < 2 or new_qty > prod[\"stock\"]:",
+          "new": "    if item.qty < 1 or new_qty > prod[\"stock\"]:"
+        }
+      ],
+      "started": 1797532132.3466969,
+      "finished": 1797532134.883303,
+      "tokens": 108,
+      "error": null
+    },
+    {
+      "agent": "agent-8",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    if item.qty < 2 or new_qty > prod[\"stock\"]:",
+          "new": "    if item.qty < 1 or new_qty > prod[\"stock\"]:"
+        }
+      ],
+      "started": 1797532132.350255,
+      "finished": 1797532134.9417841,
+      "tokens": 64,
+      "error": null
+    },
+    {
+      "agent": "agent-5",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    if item.qty < 2 or new_qty > prod[\"stock\"]:",
+          "new": "    if item.qty < 1 or new_qty > prod[\"stock\"]:"
+        }
+      ],
+      "started": 1797532132.345296,
+      "finished": 1797532135.086872,
+      "tokens": 146,
+      "error": null
+    },
+    {
+      "agent": "agent-4",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    if item.qty < 2 or new_qty > prod[\"stock\"]:",
+          "new": "    if item.qty < 1 or new_qty > prod[\"stock\"]:"
+        }
+      ],
+      "started": 1797532132.34437,
+      "finished": 1797532135.251047,
+      "tokens": 151,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-3",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-7",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-8",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-6",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-5",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-1",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": true,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {},
+      "passed": true,
+      "ms": 1090
+    }
+  ],
+  "timings": {
+    "inject": 1493,
+    "detect": 1604,
+    "first_candidate": 3373,
+    "verified": 4515,
+    "swapped": 4516
+  },
+  "failed_requests": 0,
+  "total_requests": 445,
+  "escalated": false,
+  "models": [
+    "firerouter"
+  ]
+}

@@ -1,0 +1,370 @@
+{
+  "incident": {
+    "id": "inc-1797532056959-3ffc2b",
+    "deploy_id": "gift_cards-c32aa274",
+    "detected_at": 1797532056.959182,
+    "samples": [
+      {
+        "journey": "checkout",
+        "method": "POST",
+        "path": "/cart/3572/checkout",
+        "body": null,
+        "status": 409,
+        "response": "{\"detail\":\"cart is empty\"}",
+        "invariant": "order_total",
+        "ok": false,
+        "detail": "expected 17495",
+        "seed": 1854474353
+      },
+      {
+        "journey": "checkout",
+        "method": "GET",
+        "path": "/products",
+        "body": null,
+        "status": 409,
+        "response": "{\"detail\":\"cart is empty\"}",
+        "invariant": "stock_decrement",
+        "ok": false,
+        "detail": "expected stock -2",
+        "seed": 1854474353
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/3573",
+        "body": null,
+        "status": 200,
+        "response": "{\"items\":[],\"subtotal_cents\":0,\"discount_cents\":0,\"tax_cents\":0,\"total_cents\":0}",
+        "invariant": "line_total",
+        "ok": false,
+        "detail": "line_cents == unit_cents * qty",
+        "seed": 1647785948
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/3573",
+        "body": null,
+        "status": 200,
+        "response": "{\"items\":[],\"subtotal_cents\":0,\"discount_cents\":0,\"tax_cents\":0,\"total_cents\":0}",
+        "invariant": "subtotal",
+        "ok": false,
+        "detail": "expected 2999",
+        "seed": 1647785948
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/3573",
+        "body": null,
+        "status": 200,
+        "response": "{\"items\":[],\"subtotal_cents\":0,\"discount_cents\":0,\"tax_cents\":0,\"total_cents\":0}",
+        "invariant": "tax",
+        "ok": false,
+        "detail": "expected 240",
+        "seed": 1647785948
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/3573",
+        "body": null,
+        "status": 200,
+        "response": "{\"items\":[],\"subtotal_cents\":0,\"discount_cents\":0,\"tax_cents\":0,\"total_cents\":0}",
+        "invariant": "total",
+        "ok": false,
+        "detail": "expected 3239",
+        "seed": 1647785948
+      }
+    ],
+    "log_tail": ""
+  },
+  "deploy": {
+    "id": "gift_cards-c32aa274",
+    "feature": "gift_cards",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "    # @anchor:cart_total\n    tax_cents = pricing.tax(sub - disc)\n    tot = pricing.total(sub, disc, tax_cents)\n",
+        "new": "    # @anchor:cart_total\n    gift_cents = min(_GIFT_APPLIED.get(cart_id, 0), sub - disc)\n    tax_cents = pricing.tax(sub - disc - gift_cents)\n    tot = max(0, pricing.total(sub, disc, tax_cents) - gift_cents)\n"
+      },
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_GIFT_APPLIED: dict[int, int] = {}\nGIFT_CODES = {\"GIFT10\": 1000, \"GIFT50\": 5000}\n\n\n@app.post(\"/cart/{cart_id}/gift-card\")\ndef apply_gift_card(cart_id: int, body: dict):\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)\n    code = body.get(\"code\")\n    if code not in GIFT_CODES:\n        conn.close()\n        raise HTTPException(status_code=404, detail=\"unknown gift card\")\n    _GIFT_APPLIED[cart_id] = GIFT_CODES[code]\n    view = cart_view(conn, cart_id)\n    conn.close()\n    return view\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/app.py",
+      "line": 80,
+      "operator": "delete_stmt",
+      "before": "def search(q: str = \"\"):\n    conn = db.connect(db_path())\n    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products\").fetchall()\n",
+      "after": "def search(q: str = \"\"):\n    pass\n    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products\").fetchall()\n",
+      "edit": {
+        "path": "shop/app.py",
+        "old": "def search(q: str = \"\"):\n    conn = db.connect(db_path())\n    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products\").fetchall()\n",
+        "new": "def search(q: str = \"\"):\n    pass\n    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products\").fetchall()\n"
+      }
+    },
+    "version_dir": "runs/tmp/versions/inject-gift_cards-c32aa274-0"
+  },
+  "winner": null,
+  "candidates": [
+    {
+      "agent": "agent-3",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "def search(q: str = \"\"):\n    pass\n    rows = conn.execute",
+          "new": "def search(q: str = \"\"):\n    conn = db.connect(db_path())\n    rows = conn.execute"
+        }
+      ],
+      "started": 1797532056.962232,
+      "finished": 1797532058.182475,
+      "tokens": 71,
+      "error": null
+    },
+    {
+      "agent": "agent-5",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)\n    conn.isolation_level = None\n    conn.execute(\"BEGIN IMMEDIATE\")\n    view = cart_view(conn, cart_id)",
+          "new": "    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)\n    conn.isolation_level = None\n    conn.execute(\"BEGIN IMMEDIATE\")\n    view = cart_view(conn, cart_id)"
+        }
+      ],
+      "started": 1797532056.964298,
+      "finished": 1797532058.2575371,
+      "tokens": 132,
+      "error": null
+    },
+    {
+      "agent": "agent-8",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    conn = db.connect(db_path())\n    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products ORDER BY id\").fetchall()",
+          "new": "    conn = db.connect(db_path())\n    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products ORDER BY id\").fetchall()"
+        }
+      ],
+      "started": 1797532056.9676192,
+      "finished": 1797532058.285936,
+      "tokens": 94,
+      "error": null
+    },
+    {
+      "agent": "agent-2",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    conn = db.connect(db_path())\n    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products ORDER BY id\").fetchall()",
+          "new": "    conn = db.connect(db_path())\n    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products ORDER BY id\").fetchall()"
+        }
+      ],
+      "started": 1797532056.96134,
+      "finished": 1797532058.298014,
+      "tokens": 94,
+      "error": null
+    },
+    {
+      "agent": "agent-7",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)\n    conn.isolation_level = None\n    conn.execute(\"BEGIN IMMEDIATE\")",
+          "new": "    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)\n    conn.isolation_level = None\n    conn.execute(\"BEGIN IMMEDIATE\")\n    conn.execute(\"DELETE FROM cart_items WHERE cart_id = ?\", (cart_id,))"
+        }
+      ],
+      "started": 1797532056.9663842,
+      "finished": 1797532058.3979158,
+      "tokens": 131,
+      "error": null
+    },
+    {
+      "agent": "agent-1",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "def search(q: str = \"\"):\n    pass\n    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products\").fetchall()",
+          "new": "def search(q: str = \"\"):\n    conn = db.connect(db_path())\n    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products\").fetchall()"
+        }
+      ],
+      "started": 1797532056.959868,
+      "finished": 1797532058.4223092,
+      "tokens": 109,
+      "error": null
+    },
+    {
+      "agent": "agent-4",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)\n    conn.isolation_level = None\n    conn.execute(\"BEGIN IMMEDIATE\")\n    view = cart_view(conn, cart_id)",
+          "new": "    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)\n    conn.isolation_level = None\n    conn.execute(\"BEGIN IMMEDIATE\")\n    view = cart_view(conn, cart_id)"
+        }
+      ],
+      "started": 1797532056.963152,
+      "finished": 1797532058.502976,
+      "tokens": 132,
+      "error": null
+    },
+    {
+      "agent": "agent-6",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    pass\n    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products\").fetchall()",
+          "new": "    conn = db.connect(db_path())\n    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products\").fetchall()"
+        }
+      ],
+      "started": 1797532056.965385,
+      "finished": 1797532058.660533,
+      "tokens": 87,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-8",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-3",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-7",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-2",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-4",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-1",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-6",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-5",
+      "gates": {
+        "V1": true,
+        "V2": false,
+        "V3": true,
+        "V4": true,
+        "V5": false
+      },
+      "reasons": {
+        "V2": "           ^^^^\nE       NameError: name 'conn' is not defined\n\nruns/tmp/versions/verify-agent-5-aaf271/shop/app.py:81: NameError\n=========================== short test summary info ============================\nFAILED shop_tests/public/test_shop.py::test_search_sorted_and_filtered - Name...\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed, 1 passed in 0.43s\n",
+        "V5": "           ^^^^\nE       NameError: name 'conn' is not defined\n\nruns/tmp/versions/verify-agent-5-aaf271/shop/app.py:81: NameError\n=========================== short test summary info ============================\nFAILED shop_tests/heldout/test_heldout.py::test_search_case_insensitive - Nam...\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed, 3 passed in 0.44s\n"
+      },
+      "passed": false,
+      "ms": 1485
+    }
+  ],
+  "timings": {
+    "inject": 951,
+    "detect": 1007,
+    "first_candidate": 2230,
+    "verified": 3996,
+    "swapped": 3996
+  },
+  "failed_requests": 9,
+  "total_requests": 409,
+  "escalated": false,
+  "models": [
+    "nexus"
+  ]
+}

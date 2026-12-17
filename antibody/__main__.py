@@ -118,7 +118,10 @@ def _replay(target: str) -> None:
         res = evidence.replay(f)
         all_match = all_match and res["matches"]
         gates = "".join(g[-1] if res["gates"].get(g) else "x" for g in ("V1", "V2", "V3", "V4", "V5"))
-        print(f"{f.stem}: gates={gates or '-'} matches: {str(res['matches']).lower()}")
+        line = f"{f.stem}: gates={gates or '-'} matches: {str(res['matches']).lower()}"
+        if not res["matches"]:
+            line += f" reasons={res.get('reasons')}"
+        print(line)
     if not files:
         raise SystemExit(f"no evidence files in {target}")
     raise SystemExit(0 if all_match else 1)

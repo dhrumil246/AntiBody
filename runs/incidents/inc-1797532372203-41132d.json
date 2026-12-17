@@ -1,0 +1,189 @@
+{
+  "incident": {
+    "id": "inc-1797532372203-41132d",
+    "deploy_id": "gift_cards-5b6811ee",
+    "detected_at": 1797532372.203208,
+    "samples": [
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/7423",
+        "body": null,
+        "status": 200,
+        "response": "null",
+        "invariant": "line_total",
+        "ok": false,
+        "detail": "line_cents == unit_cents * qty",
+        "seed": 68601895
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/7423",
+        "body": null,
+        "status": 200,
+        "response": "null",
+        "invariant": "subtotal",
+        "ok": false,
+        "detail": "expected 0",
+        "seed": 68601895
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/7423",
+        "body": null,
+        "status": 200,
+        "response": "null",
+        "invariant": "discount",
+        "ok": false,
+        "detail": "expected 0",
+        "seed": 68601895
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/7423",
+        "body": null,
+        "status": 200,
+        "response": "null",
+        "invariant": "tax",
+        "ok": false,
+        "detail": "expected 0",
+        "seed": 68601895
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/7423",
+        "body": null,
+        "status": 200,
+        "response": "null",
+        "invariant": "total",
+        "ok": false,
+        "detail": "expected 0",
+        "seed": 68601895
+      }
+    ],
+    "log_tail": ""
+  },
+  "deploy": {
+    "id": "gift_cards-5b6811ee",
+    "feature": "gift_cards",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "    # @anchor:cart_total\n    tax_cents = pricing.tax(sub - disc)\n    tot = pricing.total(sub, disc, tax_cents)\n",
+        "new": "    # @anchor:cart_total\n    gift_cents = min(_GIFT_APPLIED.get(cart_id, 0), sub - disc)\n    tax_cents = pricing.tax(sub - disc - gift_cents)\n    tot = max(0, pricing.total(sub, disc, tax_cents) - gift_cents)\n"
+      },
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_GIFT_APPLIED: dict[int, int] = {}\nGIFT_CODES = {\"GIFT10\": 1000, \"GIFT50\": 5000}\n\n\n@app.post(\"/cart/{cart_id}/gift-card\")\ndef apply_gift_card(cart_id: int, body: dict):\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)\n    code = body.get(\"code\")\n    if code not in GIFT_CODES:\n        conn.close()\n        raise HTTPException(status_code=404, detail=\"unknown gift card\")\n    _GIFT_APPLIED[cart_id] = GIFT_CODES[code]\n    view = cart_view(conn, cart_id)\n    conn.close()\n    return view\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/app.py",
+      "line": 139,
+      "operator": "return_none",
+      "before": "    _cart_or_404(conn, cart_id)\n    view = cart_view(conn, cart_id)\n    conn.close()\n    return view\n\n\n@app.post(\"/cart/{cart_id}/checkout\")\n",
+      "after": "    _cart_or_404(conn, cart_id)\n    view = cart_view(conn, cart_id)\n    conn.close()\n    return None\n\n\n@app.post(\"/cart/{cart_id}/checkout\")\n",
+      "edit": {
+        "path": "shop/app.py",
+        "old": "    _cart_or_404(conn, cart_id)\n    view = cart_view(conn, cart_id)\n    conn.close()\n    return view\n\n\n@app.post(\"/cart/{cart_id}/checkout\")\n",
+        "new": "    _cart_or_404(conn, cart_id)\n    view = cart_view(conn, cart_id)\n    conn.close()\n    return None\n\n\n@app.post(\"/cart/{cart_id}/checkout\")\n"
+      }
+    },
+    "version_dir": "runs/tmp/versions/inject-gift_cards-5b6811ee-0"
+  },
+  "winner": {
+    "agent": "agent-4",
+    "model": "nexus",
+    "edits": [
+      {
+        "path": "shop/app.py",
+        "old": "    view = cart_view(conn, cart_id)\n    conn.close()\n    return None",
+        "new": "    view = cart_view(conn, cart_id)\n    conn.close()\n    return view"
+      }
+    ],
+    "started": 1797532372.6226392,
+    "finished": 1797532374.1483462,
+    "tokens": 68,
+    "error": null
+  },
+  "candidates": [
+    {
+      "agent": "agent-2",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    view = cart_view(conn, cart_id)\n    conn.close()\n    return None",
+          "new": "    view = cart_view(conn, cart_id)\n    conn.close()\n    return view"
+        }
+      ],
+      "started": 1797532372.606776,
+      "finished": 1797532374.049312,
+      "tokens": 68,
+      "error": null
+    },
+    {
+      "agent": "agent-5",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    view = cart_view(conn, cart_id)\n    conn.close()\n    return None\n\n\n@app.post(\"/cart/{cart_id}/checkout\")",
+          "new": "    view = cart_view(conn, cart_id)\n    conn.close()\n    return view\n\n\n@app.post(\"/cart/{cart_id}/checkout\")"
+        }
+      ],
+      "started": 1797532372.628576,
+      "finished": 1797532374.1081028,
+      "tokens": 100,
+      "error": null
+    },
+    {
+      "agent": "agent-4",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    view = cart_view(conn, cart_id)\n    conn.close()\n    return None",
+          "new": "    view = cart_view(conn, cart_id)\n    conn.close()\n    return view"
+        }
+      ],
+      "started": 1797532372.6226392,
+      "finished": 1797532374.1483462,
+      "tokens": 68,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-4",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": true,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {},
+      "passed": true,
+      "ms": 1720
+    }
+  ],
+  "timings": {
+    "inject": 936,
+    "detect": 993,
+    "first_candidate": 2840,
+    "verified": 4799,
+    "swapped": 4800
+  },
+  "failed_requests": 0,
+  "total_requests": 385,
+  "escalated": false,
+  "models": [
+    "nexus"
+  ]
+}

@@ -1,0 +1,319 @@
+{
+  "incident": {
+    "id": "inc-1797532393867-c657f6",
+    "deploy_id": "wishlist-38f11a50",
+    "detected_at": 1797532393.867152,
+    "samples": [
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/7585",
+        "body": null,
+        "status": 200,
+        "response": "null",
+        "invariant": "line_total",
+        "ok": false,
+        "detail": "line_cents == unit_cents * qty",
+        "seed": 1504276321
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/7585",
+        "body": null,
+        "status": 200,
+        "response": "null",
+        "invariant": "subtotal",
+        "ok": false,
+        "detail": "expected 0",
+        "seed": 1504276321
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/7585",
+        "body": null,
+        "status": 200,
+        "response": "null",
+        "invariant": "discount",
+        "ok": false,
+        "detail": "expected 0",
+        "seed": 1504276321
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/7585",
+        "body": null,
+        "status": 200,
+        "response": "null",
+        "invariant": "tax",
+        "ok": false,
+        "detail": "expected 0",
+        "seed": 1504276321
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/7585",
+        "body": null,
+        "status": 200,
+        "response": "null",
+        "invariant": "total",
+        "ok": false,
+        "detail": "expected 0",
+        "seed": 1504276321
+      }
+    ],
+    "log_tail": ""
+  },
+  "deploy": {
+    "id": "wishlist-38f11a50",
+    "feature": "wishlist",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_WISHLIST: dict[str, list[int]] = {}\n\n\n@app.post(\"/wishlist/{user}\")\ndef add_wishlist(user: str, body: dict):\n    product_id = body.get(\"product_id\")\n    conn = db.connect(db_path())\n    prod = conn.execute(\"SELECT id FROM products WHERE id = ?\", (product_id,)).fetchone()\n    conn.close()\n    if prod is None:\n        raise HTTPException(status_code=404, detail=\"product not found\")\n    ids = _WISHLIST.setdefault(user, [])\n    if product_id not in ids:\n        ids.append(product_id)\n    return ids\n\n\n@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    return _WISHLIST.get(user, [])\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/app.py",
+      "line": 50,
+      "operator": "delete_stmt",
+      "before": "    return {\n        \"items\": items,\n        \"subtotal_cents\": sub,\n        \"discount_cents\": disc,\n        \"tax_cents\": tax_cents,\n        \"total_cents\": tot,\n    }\n",
+      "after": "    pass\n",
+      "edit": {
+        "path": "shop/app.py",
+        "old": "    return {\n        \"items\": items,\n        \"subtotal_cents\": sub,\n        \"discount_cents\": disc,\n        \"tax_cents\": tax_cents,\n        \"total_cents\": tot,\n    }\n",
+        "new": "    pass\n"
+      }
+    },
+    "version_dir": "runs/tmp/versions/inject-wishlist-38f11a50-4"
+  },
+  "winner": {
+    "agent": "agent-6",
+    "model": "firerouter",
+    "edits": [
+      {
+        "path": "shop/app.py",
+        "old": "    tot = pricing.total(sub, disc, tax_cents)\n    pass\n",
+        "new": "    tot = pricing.total(sub, disc, tax_cents)\n    return {\n        \"cart_id\": cart_id,\n        \"items\": items,\n        \"subtotal_cents\": sub,\n        \"discount_cents\": disc,\n        \"tax_cents\": tax_cents,\n        \"total_cents\": tot,\n    }\n"
+      }
+    ],
+    "started": 1797532393.876087,
+    "finished": 1797532395.5369432,
+    "tokens": 120,
+    "error": null
+  },
+  "candidates": [
+    {
+      "agent": "agent-6",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    tot = pricing.total(sub, disc, tax_cents)\n    pass\n",
+          "new": "    tot = pricing.total(sub, disc, tax_cents)\n    return {\n        \"cart_id\": cart_id,\n        \"items\": items,\n        \"subtotal_cents\": sub,\n        \"discount_cents\": disc,\n        \"tax_cents\": tax_cents,\n        \"total_cents\": tot,\n    }\n"
+        }
+      ],
+      "started": 1797532393.876087,
+      "finished": 1797532395.5369432,
+      "tokens": 120,
+      "error": null
+    },
+    {
+      "agent": "agent-2",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    tot = pricing.total(sub, disc, tax_cents)\n    pass\n",
+          "new": "    tot = pricing.total(sub, disc, tax_cents)\n    return {\n        \"items\": items,\n        \"subtotal_cents\": sub,\n        \"discount_cents\": disc,\n        \"tax_cents\": tax_cents,\n        \"total_cents\": tot,\n    }\n"
+        }
+      ],
+      "started": 1797532393.870975,
+      "finished": 1797532395.575475,
+      "tokens": 111,
+      "error": null
+    },
+    {
+      "agent": "agent-5",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    tot = pricing.total(sub, disc, tax_cents)\n    pass\n",
+          "new": "    tot = pricing.total(sub, disc, tax_cents)\n    return {\n        \"items\": items,\n        \"subtotal_cents\": sub,\n        \"discount_cents\": disc,\n        \"tax_cents\": tax_cents,\n        \"total_cents\": tot,\n    }\n"
+        }
+      ],
+      "started": 1797532393.874023,
+      "finished": 1797532395.61244,
+      "tokens": 111,
+      "error": null
+    },
+    {
+      "agent": "agent-8",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    tot = pricing.total(sub, disc, tax_cents)\n    pass",
+          "new": "    tot = pricing.total(sub, disc, tax_cents)\n    return {\n        \"items\": items,\n        \"subtotal_cents\": sub,\n        \"discount_cents\": disc,\n        \"tax_cents\": tax_cents,\n        \"total_cents\": tot,\n    }"
+        }
+      ],
+      "started": 1797532393.87812,
+      "finished": 1797532395.61345,
+      "tokens": 109,
+      "error": null
+    },
+    {
+      "agent": "agent-7",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    tot = pricing.total(sub, disc, tax_cents)\n    pass\n",
+          "new": "    tot = pricing.total(sub, disc, tax_cents)\n    return {\n        \"items\": items,\n        \"subtotal_cents\": sub,\n        \"discount_cents\": disc,\n        \"tax_cents\": tax_cents,\n        \"total_cents\": tot,\n    }\n"
+        }
+      ],
+      "started": 1797532393.877186,
+      "finished": 1797532395.618879,
+      "tokens": 111,
+      "error": null
+    },
+    {
+      "agent": "agent-1",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    tot = pricing.total(sub, disc, tax_cents)\n    pass\n",
+          "new": "    tot = pricing.total(sub, disc, tax_cents)\n    return {\n        \"items\": items,\n        \"subtotal_cents\": sub,\n        \"discount_cents\": disc,\n        \"tax_cents\": tax_cents,\n        \"total_cents\": tot,\n    }\n"
+        }
+      ],
+      "started": 1797532393.868785,
+      "finished": 1797532395.839206,
+      "tokens": 111,
+      "error": null
+    },
+    {
+      "agent": "agent-4",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    tax_cents = pricing.tax(sub - disc)\n    tot = pricing.total(sub, disc, tax_cents)\n    pass",
+          "new": "    tax_cents = pricing.tax(sub - disc)\n    tot = pricing.total(sub, disc, tax_cents)\n    return {\n        \"items\": items,\n        \"subtotal_cents\": sub,\n        \"discount_cents\": disc,\n        \"tax_cents\": tax_cents,\n        \"total_cents\": tot,\n    }"
+        }
+      ],
+      "started": 1797532393.8730829,
+      "finished": 1797532397.6279979,
+      "tokens": 143,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-5",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-8",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-7",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-1",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-4",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-6",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": true,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {},
+      "passed": true,
+      "ms": 1498
+    }
+  ],
+  "timings": {
+    "inject": 3346,
+    "detect": 3407,
+    "first_candidate": 5077,
+    "verified": 7169,
+    "swapped": 7169
+  },
+  "failed_requests": 6,
+  "total_requests": 99,
+  "escalated": false,
+  "models": [
+    "firerouter"
+  ]
+}

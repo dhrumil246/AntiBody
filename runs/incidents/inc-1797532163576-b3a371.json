@@ -1,0 +1,346 @@
+{
+  "incident": {
+    "id": "inc-1797532163576-b3a371",
+    "deploy_id": "reviews-dbb7235c",
+    "detected_at": 1797532163.576983,
+    "samples": [
+      {
+        "journey": "checkout",
+        "method": "POST",
+        "path": "/cart/5111/checkout",
+        "body": null,
+        "status": 500,
+        "response": "Internal Server Error",
+        "invariant": "order_total",
+        "ok": false,
+        "detail": "expected 6477",
+        "seed": 2000758740
+      },
+      {
+        "journey": "checkout",
+        "method": "GET",
+        "path": "/products",
+        "body": null,
+        "status": 500,
+        "response": "Internal Server Error",
+        "invariant": "stock_decrement",
+        "ok": false,
+        "detail": "expected stock -3",
+        "seed": 2000758740
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/5112",
+        "body": null,
+        "status": 200,
+        "response": "{\"items\":[],\"subtotal_cents\":0,\"discount_cents\":0,\"tax_cents\":0,\"total_cents\":0}",
+        "invariant": "line_total",
+        "ok": false,
+        "detail": "line_cents == unit_cents * qty",
+        "seed": 1502125250
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/5112",
+        "body": null,
+        "status": 200,
+        "response": "{\"items\":[],\"subtotal_cents\":0,\"discount_cents\":0,\"tax_cents\":0,\"total_cents\":0}",
+        "invariant": "subtotal",
+        "ok": false,
+        "detail": "expected 4396",
+        "seed": 1502125250
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/5112",
+        "body": null,
+        "status": 200,
+        "response": "{\"items\":[],\"subtotal_cents\":0,\"discount_cents\":0,\"tax_cents\":0,\"total_cents\":0}",
+        "invariant": "tax",
+        "ok": false,
+        "detail": "expected 352",
+        "seed": 1502125250
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/5112",
+        "body": null,
+        "status": 200,
+        "response": "{\"items\":[],\"subtotal_cents\":0,\"discount_cents\":0,\"tax_cents\":0,\"total_cents\":0}",
+        "invariant": "total",
+        "ok": false,
+        "detail": "expected 4748",
+        "seed": 1502125250
+      }
+    ],
+    "log_tail": "  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/starlette/applications.py\", line 96, in __call__\n    await self.middleware_stack(scope, receive, send)\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/starlette/middleware/errors.py\", line 186, in __call__\n    raise exc\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/starlette/middleware/errors.py\", line 164, in __call__\n    await self.app(scope, receive, _send)\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/fastapi/telemetry/_asgi.py\", line 164, in __call__\n    await self.app(scope, receive, send)\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/fastapi/_body_limit.py\", line 80, in __call__\n    await self.app(scope, receive, send)\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/starlette/middleware/exceptions.py\", line 63, in __call__\n    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/starlette/_exception_handler.py\", line 53, in wrapped_app\n    raise exc\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/starlette/_exception_handler.py\", line 42, in wrapped_app\n    await app(scope, receive, sender)\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/fastapi/middleware/asyncexitstack.py\", line 18, in __call__\n    await self.app(scope, receive, send)\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/starlette/routing.py\", line 683, in __call__\n    await self.middleware_stack(scope, receive, send)\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/fastapi/routing.py\", line 2965, in app\n    await route.handle(scope, receive, send)\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/fastapi/routing.py\", line 1381, in handle\n    await super().handle(scope, receive, send)\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/starlette/routing.py\", line 289, in handle\n    await self.app(scope, receive, send)\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/fastapi/routing.py\", line 179, in app\n    await wrap_app_handling_exceptions(app, request)(scope, receive, send)\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/starlette/_exception_handler.py\", line 53, in wrapped_app\n    raise exc\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/starlette/_exception_handler.py\", line 42, in wrapped_app\n    await app(scope, receive, sender)\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/fastapi/routing.py\", line 165, in app\n    response = await f(request)\n               ^^^^^^^^^^^^^^^^\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/fastapi/routing.py\", line 769, in app\n    raw_response = await run_endpoint_function(\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/fastapi/routing.py\", line 390, in run_endpoint_function\n    return await run_in_threadpool(\n           ^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/starlette/concurrency.py\", line 34, in run_in_threadpool\n    return await anyio.to_thread.run_sync(func)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/anyio/to_thread.py\", line 65, in run_sync\n    return await get_async_backend().run_sync_in_worker_thread(\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/anyio/_backends/_asyncio.py\", line 2779, in run_sync_in_worker_thread\n    return await future\n           ^^^^^^^^^^^^\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/anyio/_backends/_asyncio.py\", line 1124, in run\n    result = context.run(func, *args)\n             ^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/fastapi/telemetry/_api.py\", line 251, in _run_sync_endpoint\n    return function(**arguments)\n           ^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/dhrumilamin/Projects/nexus-ai/runs/tmp/versions/inject-reviews-dbb7235c-1/shop/app.py\", line 148, in checkout\n    if not view[\"items\"]:\n           ^^^^\nNameError: name 'view' is not defined"
+  },
+  "deploy": {
+    "id": "reviews-dbb7235c",
+    "feature": "reviews",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_REVIEWS: dict[int, list[int]] = {}\n\n\ndef _review_summary(product_id: int) -> dict:\n    ratings = _REVIEWS.get(product_id, [])\n    count = len(ratings)\n    avg = round(sum(ratings) / count, 2) if count else 0.0\n    return {\"count\": count, \"avg\": avg}\n\n\n@app.post(\"/products/{product_id}/reviews\")\ndef add_review(product_id: int, body: dict):\n    rating = body.get(\"rating\")\n    conn = db.connect(db_path())\n    prod = conn.execute(\"SELECT id FROM products WHERE id = ?\", (product_id,)).fetchone()\n    conn.close()\n    if prod is None:\n        raise HTTPException(status_code=404, detail=\"product not found\")\n    if not isinstance(rating, int) or isinstance(rating, bool) or rating < 1 or rating > 5:\n        raise HTTPException(status_code=400, detail=\"rating must be 1..5\")\n    _REVIEWS.setdefault(product_id, []).append(rating)\n    return _review_summary(product_id)\n\n\n@app.get(\"/products/{product_id}/reviews\")\ndef get_reviews(product_id: int):\n    return _review_summary(product_id)\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/app.py",
+      "line": 147,
+      "operator": "delete_stmt",
+      "before": "    conn.execute(\"BEGIN IMMEDIATE\")\n    view = cart_view(conn, cart_id)\n    if not view[\"items\"]:\n",
+      "after": "    conn.execute(\"BEGIN IMMEDIATE\")\n    pass\n    if not view[\"items\"]:\n",
+      "edit": {
+        "path": "shop/app.py",
+        "old": "    conn.execute(\"BEGIN IMMEDIATE\")\n    view = cart_view(conn, cart_id)\n    if not view[\"items\"]:\n",
+        "new": "    conn.execute(\"BEGIN IMMEDIATE\")\n    pass\n    if not view[\"items\"]:\n"
+      }
+    },
+    "version_dir": "runs/tmp/versions/inject-reviews-dbb7235c-1"
+  },
+  "winner": {
+    "agent": "agent-5",
+    "model": "firerouter",
+    "edits": [
+      {
+        "path": "shop/app.py",
+        "old": "    conn.execute(\"BEGIN IMMEDIATE\")\n    pass\n    if not view[\"items\"]:",
+        "new": "    conn.execute(\"BEGIN IMMEDIATE\")\n    view = cart_view(conn, cart_id)\n    if not view[\"items\"]:"
+      }
+    ],
+    "started": 1797532163.582925,
+    "finished": 1797532165.681608,
+    "tokens": 83,
+    "error": null
+  },
+  "candidates": [
+    {
+      "agent": "agent-8",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    conn.execute(\"BEGIN IMMEDIATE\")\n    pass\n    if not view[\"items\"]:",
+          "new": "    conn.execute(\"BEGIN IMMEDIATE\")\n    view = cart_view(conn, cart_id)\n    if not view[\"items\"]:"
+        }
+      ],
+      "started": 1797532163.585637,
+      "finished": 1797532165.413785,
+      "tokens": 83,
+      "error": null
+    },
+    {
+      "agent": "agent-5",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    conn.execute(\"BEGIN IMMEDIATE\")\n    pass\n    if not view[\"items\"]:",
+          "new": "    conn.execute(\"BEGIN IMMEDIATE\")\n    view = cart_view(conn, cart_id)\n    if not view[\"items\"]:"
+        }
+      ],
+      "started": 1797532163.582925,
+      "finished": 1797532165.681608,
+      "tokens": 83,
+      "error": null
+    },
+    {
+      "agent": "agent-6",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    conn.execute(\"BEGIN IMMEDIATE\")\n    pass\n    if not view[\"items\"]:",
+          "new": "    conn.execute(\"BEGIN IMMEDIATE\")\n    view = cart_view(conn, cart_id)\n    if not view[\"items\"]:"
+        }
+      ],
+      "started": 1797532163.5839648,
+      "finished": 1797532165.68325,
+      "tokens": 83,
+      "error": null
+    },
+    {
+      "agent": "agent-1",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    conn.execute(\"BEGIN IMMEDIATE\")\n    pass\n    if not view[\"items\"]:",
+          "new": "    conn.execute(\"BEGIN IMMEDIATE\")\n    view = cart_view(conn, cart_id)\n    if not view[\"items\"]:"
+        }
+      ],
+      "started": 1797532163.5782259,
+      "finished": 1797532165.7181282,
+      "tokens": 78,
+      "error": null
+    },
+    {
+      "agent": "agent-4",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    conn.execute(\"BEGIN IMMEDIATE\")\n    pass\n    if not view[\"items\"]:",
+          "new": "    conn.execute(\"BEGIN IMMEDIATE\")\n    view = cart_view(conn, cart_id)\n    if not view[\"items\"]:"
+        }
+      ],
+      "started": 1797532163.5819619,
+      "finished": 1797532165.9748359,
+      "tokens": 76,
+      "error": null
+    },
+    {
+      "agent": "agent-2",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    conn.execute(\"BEGIN IMMEDIATE\")\n    pass\n    if not view[\"items\"]:",
+          "new": "    conn.execute(\"BEGIN IMMEDIATE\")\n    view = cart_view(conn, cart_id)\n    if not view[\"items\"]:"
+        }
+      ],
+      "started": 1797532163.579915,
+      "finished": 1797532166.265485,
+      "tokens": 76,
+      "error": null
+    },
+    {
+      "agent": "agent-7",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    conn.execute(\"BEGIN IMMEDIATE\")\n    pass\n    if not view[\"items\"]:",
+          "new": "    conn.execute(\"BEGIN IMMEDIATE\")\n    view = cart_view(conn, cart_id)\n    if not view[\"items\"]:"
+        }
+      ],
+      "started": 1797532163.584814,
+      "finished": 1797532166.886844,
+      "tokens": 154,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-6",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-8",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-1",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-4",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-7",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-2",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-5",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": true,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {},
+      "passed": true,
+      "ms": 1022
+    }
+  ],
+  "timings": {
+    "inject": 1580,
+    "detect": 1658,
+    "first_candidate": 3495,
+    "verified": 4968,
+    "swapped": 4968
+  },
+  "failed_requests": 8,
+  "total_requests": 105,
+  "escalated": false,
+  "models": [
+    "firerouter"
+  ]
+}

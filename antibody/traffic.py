@@ -85,20 +85,21 @@ def _totals_samples(name, seed, path, body, st, view, text, lines) -> list[Sampl
     disc = _discount(sub)
     tax = _tax(sub - disc)
     tot = _total(sub, disc, tax)
-    items = view.get("items", []) if isinstance(view, dict) else []
+    v = view if isinstance(view, dict) else {}
+    items = v.get("items", [])
     return [
         _s(name, seed, "GET", path, body, st, text, "line_total",
            st == 200 and len(items) == len(lines)
            and all(it["line_cents"] == it["unit_cents"] * it["qty"] for it in items),
            "line_cents == unit_cents * qty"),
         _s(name, seed, "GET", path, body, st, text, "subtotal",
-           st == 200 and view.get("subtotal_cents") == sub, f"expected {sub}"),
+           st == 200 and v.get("subtotal_cents") == sub, f"expected {sub}"),
         _s(name, seed, "GET", path, body, st, text, "discount",
-           st == 200 and view.get("discount_cents") == disc, f"expected {disc}"),
+           st == 200 and v.get("discount_cents") == disc, f"expected {disc}"),
         _s(name, seed, "GET", path, body, st, text, "tax",
-           st == 200 and view.get("tax_cents") == tax, f"expected {tax}"),
+           st == 200 and v.get("tax_cents") == tax, f"expected {tax}"),
         _s(name, seed, "GET", path, body, st, text, "total",
-           st == 200 and view.get("total_cents") == tot, f"expected {tot}"),
+           st == 200 and v.get("total_cents") == tot, f"expected {tot}"),
     ]
 
 
@@ -226,13 +227,14 @@ async def gift_card(client, rng, seed):
     tax_exp = _tax(sub - disc - gift)
     tot_exp = max(0, _total(sub, disc, tax_exp) - gift)
     st, view, text = await _cart_view(client, cart_id)
+    v = view if isinstance(view, dict) else {}
     out = [
         _s("gift_card", seed, "GET", f"/cart/{cart_id}", None, st, text, "gift_floor",
-           st == 200 and view.get("total_cents", -1) >= 0, "total never below 0"),
+           st == 200 and v.get("total_cents", -1) >= 0, "total never below 0"),
         _s("gift_card", seed, "GET", f"/cart/{cart_id}", None, st, text, "tax",
-           st == 200 and view.get("tax_cents") == tax_exp, f"expected {tax_exp}"),
+           st == 200 and v.get("tax_cents") == tax_exp, f"expected {tax_exp}"),
         _s("gift_card", seed, "GET", f"/cart/{cart_id}", None, st, text, "total",
-           st == 200 and view.get("total_cents") == tot_exp, f"expected {tot_exp}"),
+           st == 200 and v.get("total_cents") == tot_exp, f"expected {tot_exp}"),
     ]
     bad = {"code": "NOPE"}
     st2, _, text2 = await _call(client, "POST", f"/cart/{cart_id}/gift-card", bad)

@@ -43,8 +43,10 @@ def _tests_hash() -> str:
 
 
 async def _pytest(version: Path, rel_dir: str, expected_hash: str) -> tuple[bool, str]:
+    basetemp = version / f".pytest-{uuid.uuid4().hex[:8]}"
     r = await asyncio.create_subprocess_exec(
-        sys.executable, "-m", "pytest", "-q", "-x", str(TESTS_ROOT / rel_dir),
+        sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider",
+        "--basetemp", str(basetemp), str(TESTS_ROOT / rel_dir),
         cwd=str(TESTS_ROOT), env=_minimal_env(version),
         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
     )
@@ -59,10 +61,12 @@ async def _pytest(version: Path, rel_dir: str, expected_hash: str) -> tuple[bool
     text = out.decode(errors="replace")
     if _tests_hash() != expected_hash:
         return False, "tests modified during run"
-    m = re.search(r"(\d+) passed", text)
-    ok = (r.returncode == 0 and m is not None and int(m.group(1)) >= 1
-          and " failed" not in text and " error" not in text)
-    return ok, text[-400:]
+    summary = next((ln for ln in reversed(text.splitlines())
+                    if re.search(r"\b\d+ (passed|failed|errors?)\b", ln)), "")
+    m = re.search(r"(\d+) passed", summary)
+    bad = re.search(r"\b\d+ (failed|errors?)\b", summary)
+    ok = r.returncode == 0 and m is not None and int(m.group(1)) >= 1 and bad is None
+    return ok, (summary or text[-400:])
 
 
 async def gauntlet(live_dir: Path, deploy: Deploy, incident: Incident, cand: Candidate,
@@ -160,14 +164,19 @@ async def first_passing(live_dir: Path, deploy: Deploy, incident: Incident,
                 cand, port = running.pop(task)
                 rep = task.result()
                 reports.append(rep)
-                if rep.passed:
+                if rep.passed and winner is None:
                     winner, winner_port = cand, port
-                    break
-                free.put_nowait(port)
+                else:
+                    free.put_nowait(port)
+                    if rep.passed:
+                        await stop_app(port)  # a second passing candidate: never leave it running
             if winner is not None:
                 for t in running:
                     t.cancel()
                 await asyncio.gather(*running, return_exceptions=True)
+                for _, port in running.values():
+                    await stop_app(port)
+                running.clear()
                 break
     finally:
         if hasattr(it, "aclose"):

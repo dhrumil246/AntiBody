@@ -1,0 +1,337 @@
+{
+  "incident": {
+    "id": "inc-1797532245824-fccdda",
+    "deploy_id": "wishlist-775740dd",
+    "detected_at": 1797532245.8248909,
+    "samples": [
+      {
+        "journey": "browse_search",
+        "method": "GET",
+        "path": "/search?q=press",
+        "body": null,
+        "status": 502,
+        "response": "upstream error: ReadError",
+        "invariant": "search_filter",
+        "ok": false,
+        "detail": "q=press",
+        "seed": 1235758345
+      },
+      {
+        "journey": "browse_search",
+        "method": "GET",
+        "path": "/search?q=press",
+        "body": null,
+        "status": 502,
+        "response": "upstream error: ReadError",
+        "invariant": "search_sorted",
+        "ok": false,
+        "detail": "q=press",
+        "seed": 1235758345
+      },
+      {
+        "journey": "checkout",
+        "method": "POST",
+        "path": "/cart/6065/checkout",
+        "body": null,
+        "status": 500,
+        "response": "Internal Server Error",
+        "invariant": "order_total",
+        "ok": false,
+        "detail": "expected 3240",
+        "seed": 733709591
+      },
+      {
+        "journey": "checkout",
+        "method": "GET",
+        "path": "/products",
+        "body": null,
+        "status": 500,
+        "response": "Internal Server Error",
+        "invariant": "stock_decrement",
+        "ok": false,
+        "detail": "expected stock -3",
+        "seed": 733709591
+      }
+    ],
+    "log_tail": "    raise exc\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/starlette/middleware/errors.py\", line 164, in __call__\n    await self.app(scope, receive, _send)\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/fastapi/telemetry/_asgi.py\", line 164, in __call__\n    await self.app(scope, receive, send)\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/fastapi/_body_limit.py\", line 80, in __call__\n    await self.app(scope, receive, send)\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/starlette/middleware/exceptions.py\", line 63, in __call__\n    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/starlette/_exception_handler.py\", line 53, in wrapped_app\n    raise exc\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/starlette/_exception_handler.py\", line 42, in wrapped_app\n    await app(scope, receive, sender)\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/fastapi/middleware/asyncexitstack.py\", line 18, in __call__\n    await self.app(scope, receive, send)\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/starlette/routing.py\", line 683, in __call__\n    await self.middleware_stack(scope, receive, send)\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/fastapi/routing.py\", line 2965, in app\n    await route.handle(scope, receive, send)\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/fastapi/routing.py\", line 1381, in handle\n    await super().handle(scope, receive, send)\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/starlette/routing.py\", line 289, in handle\n    await self.app(scope, receive, send)\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/fastapi/routing.py\", line 179, in app\n    await wrap_app_handling_exceptions(app, request)(scope, receive, send)\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/starlette/_exception_handler.py\", line 53, in wrapped_app\n    raise exc\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/starlette/_exception_handler.py\", line 42, in wrapped_app\n    await app(scope, receive, sender)\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/fastapi/routing.py\", line 165, in app\n    response = await f(request)\n               ^^^^^^^^^^^^^^^^\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/fastapi/routing.py\", line 769, in app\n    raw_response = await run_endpoint_function(\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/fastapi/routing.py\", line 390, in run_endpoint_function\n    return await run_in_threadpool(\n           ^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/starlette/concurrency.py\", line 34, in run_in_threadpool\n    return await anyio.to_thread.run_sync(func)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/anyio/to_thread.py\", line 65, in run_sync\n    return await get_async_backend().run_sync_in_worker_thread(\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/anyio/_backends/_asyncio.py\", line 2779, in run_sync_in_worker_thread\n    return await future\n           ^^^^^^^^^^^^\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/anyio/_backends/_asyncio.py\", line 1124, in run\n    result = context.run(func, *args)\n             ^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/fastapi/telemetry/_api.py\", line 251, in _run_sync_endpoint\n    return function(**arguments)\n           ^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/dhrumilamin/Projects/nexus-ai/runs/tmp/versions/inject-wishlist-775740dd-3/shop/app.py\", line 146, in checkout\n    view = cart_view(conn, cart_id)\n           ^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/dhrumilamin/Projects/nexus-ai/runs/tmp/versions/inject-wishlist-775740dd-3/shop/app.py\", line 29, in cart_view\n    rows = conn.execute(\n           ^^^^^^^^^^^^^\nsqlite3.ProgrammingError: Incorrect number of bindings supplied. The current statement uses 0, and there are 1 supplied."
+  },
+  "deploy": {
+    "id": "wishlist-775740dd",
+    "feature": "wishlist",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_WISHLIST: dict[str, list[int]] = {}\n\n\n@app.post(\"/wishlist/{user}\")\ndef add_wishlist(user: str, body: dict):\n    product_id = body.get(\"product_id\")\n    conn = db.connect(db_path())\n    prod = conn.execute(\"SELECT id FROM products WHERE id = ?\", (product_id,)).fetchone()\n    conn.close()\n    if prod is None:\n        raise HTTPException(status_code=404, detail=\"product not found\")\n    ids = _WISHLIST.setdefault(user, [])\n    if product_id not in ids:\n        ids.append(product_id)\n    return ids\n\n\n@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    return _WISHLIST.get(user, [])\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/app.py",
+      "line": 30,
+      "operator": "sql_clause",
+      "before": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci \"\n        \"JOIN products p ON p.id = ci.product_id WHERE ci.cart_id = ? ORDER BY ci.product_id\",\n",
+      "after": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id ORDER BY ci.product_id\",\n",
+      "edit": {
+        "path": "shop/app.py",
+        "old": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci \"\n        \"JOIN products p ON p.id = ci.product_id WHERE ci.cart_id = ? ORDER BY ci.product_id\",\n",
+        "new": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id ORDER BY ci.product_id\",\n"
+      }
+    },
+    "version_dir": "runs/tmp/versions/inject-wishlist-775740dd-3"
+  },
+  "winner": {
+    "agent": "agent-8",
+    "model": "firerouter",
+    "edits": [
+      {
+        "path": "shop/app.py",
+        "old": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id ORDER BY ci.product_id\",\n        (cart_id,),",
+        "new": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id WHERE ci.cart_id = ? ORDER BY ci.product_id\",\n        (cart_id,),"
+      }
+    ],
+    "started": 1797532245.834514,
+    "finished": 1797532247.699723,
+    "tokens": 118,
+    "error": null
+  },
+  "candidates": [
+    {
+      "agent": "agent-8",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id ORDER BY ci.product_id\",\n        (cart_id,),",
+          "new": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id WHERE ci.cart_id = ? ORDER BY ci.product_id\",\n        (cart_id,),"
+        }
+      ],
+      "started": 1797532245.834514,
+      "finished": 1797532247.699723,
+      "tokens": 118,
+      "error": null
+    },
+    {
+      "agent": "agent-5",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "\"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id ORDER BY ci.product_id\",\n        (cart_id,),",
+          "new": "\"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id WHERE ci.cart_id = ? ORDER BY ci.product_id\",\n        (cart_id,),"
+        }
+      ],
+      "started": 1797532245.831688,
+      "finished": 1797532247.701171,
+      "tokens": 116,
+      "error": null
+    },
+    {
+      "agent": "agent-7",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id ORDER BY ci.product_id\",\n        (cart_id,),",
+          "new": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id WHERE ci.cart_id = ? ORDER BY ci.product_id\",\n        (cart_id,),"
+        }
+      ],
+      "started": 1797532245.8334458,
+      "finished": 1797532247.754184,
+      "tokens": 118,
+      "error": null
+    },
+    {
+      "agent": "agent-6",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id ORDER BY ci.product_id\",\n        (cart_id,),",
+          "new": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id WHERE ci.cart_id = ? ORDER BY ci.product_id\",\n        (cart_id,),"
+        }
+      ],
+      "started": 1797532245.832653,
+      "finished": 1797532247.85135,
+      "tokens": 118,
+      "error": null
+    },
+    {
+      "agent": "agent-3",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "\"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id ORDER BY ci.product_id\",\n        (cart_id,),",
+          "new": "\"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id WHERE ci.cart_id = ? ORDER BY ci.product_id\",\n        (cart_id,),"
+        }
+      ],
+      "started": 1797532245.829812,
+      "finished": 1797532248.086247,
+      "tokens": 116,
+      "error": null
+    },
+    {
+      "agent": "agent-2",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id ORDER BY ci.product_id\",\n        (cart_id,),",
+          "new": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id WHERE ci.cart_id = ? ORDER BY ci.product_id\",\n        (cart_id,),"
+        }
+      ],
+      "started": 1797532245.8283641,
+      "finished": 1797532248.41235,
+      "tokens": 111,
+      "error": null
+    },
+    {
+      "agent": "agent-4",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id ORDER BY ci.product_id\",\n        (cart_id,),",
+          "new": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id WHERE ci.cart_id = ? ORDER BY ci.product_id\",\n        (cart_id,),"
+        }
+      ],
+      "started": 1797532245.830865,
+      "finished": 1797532248.618303,
+      "tokens": 118,
+      "error": null
+    },
+    {
+      "agent": "agent-1",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id ORDER BY ci.product_id\",\n        (cart_id,),",
+          "new": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id WHERE ci.cart_id = ? ORDER BY ci.product_id\",\n        (cart_id,),"
+        }
+      ],
+      "started": 1797532245.82575,
+      "finished": 1797532249.288001,
+      "tokens": 125,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-7",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-5",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-6",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-3",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-2",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-4",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-8",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": true,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {},
+      "passed": true,
+      "ms": 1105
+    }
+  ],
+  "timings": {
+    "inject": 3080,
+    "detect": 3124,
+    "first_candidate": 4999,
+    "verified": 6588,
+    "swapped": 6588
+  },
+  "failed_requests": 20,
+  "total_requests": 140,
+  "escalated": false,
+  "models": [
+    "firerouter"
+  ]
+}

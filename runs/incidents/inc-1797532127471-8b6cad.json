@@ -1,0 +1,313 @@
+{
+  "incident": {
+    "id": "inc-1797532127471-8b6cad",
+    "deploy_id": "reviews-7a92ffda",
+    "detected_at": 1797532127.471362,
+    "samples": [
+      {
+        "journey": "browse_search",
+        "method": "GET",
+        "path": "/search?q=mug",
+        "body": null,
+        "status": 200,
+        "response": "null",
+        "invariant": "search_filter",
+        "ok": false,
+        "detail": "q=mug",
+        "seed": 14625654
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/4461",
+        "body": null,
+        "status": 200,
+        "response": "{\"items\":[],\"subtotal_cents\":0,\"discount_cents\":0,\"tax_cents\":0,\"total_cents\":0}",
+        "invariant": "line_total",
+        "ok": false,
+        "detail": "line_cents == unit_cents * qty",
+        "seed": 1620897940
+      }
+    ],
+    "log_tail": ""
+  },
+  "deploy": {
+    "id": "reviews-7a92ffda",
+    "feature": "reviews",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_REVIEWS: dict[int, list[int]] = {}\n\n\ndef _review_summary(product_id: int) -> dict:\n    ratings = _REVIEWS.get(product_id, [])\n    count = len(ratings)\n    avg = round(sum(ratings) / count, 2) if count else 0.0\n    return {\"count\": count, \"avg\": avg}\n\n\n@app.post(\"/products/{product_id}/reviews\")\ndef add_review(product_id: int, body: dict):\n    rating = body.get(\"rating\")\n    conn = db.connect(db_path())\n    prod = conn.execute(\"SELECT id FROM products WHERE id = ?\", (product_id,)).fetchone()\n    conn.close()\n    if prod is None:\n        raise HTTPException(status_code=404, detail=\"product not found\")\n    if not isinstance(rating, int) or isinstance(rating, bool) or rating < 1 or rating > 5:\n        raise HTTPException(status_code=400, detail=\"rating must be 1..5\")\n    _REVIEWS.setdefault(product_id, []).append(rating)\n    return _review_summary(product_id)\n\n\n@app.get(\"/products/{product_id}/reviews\")\ndef get_reviews(product_id: int):\n    return _review_summary(product_id)\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/app.py",
+      "line": 85,
+      "operator": "return_none",
+      "before": "    return found\n",
+      "after": "    return None\n",
+      "edit": {
+        "path": "shop/app.py",
+        "old": "    return found\n",
+        "new": "    return None\n"
+      }
+    },
+    "version_dir": "runs/tmp/versions/inject-reviews-7a92ffda-4"
+  },
+  "winner": {
+    "agent": "agent-6",
+    "model": "firerouter",
+    "edits": [
+      {
+        "path": "shop/app.py",
+        "old": "    found.sort(key=lambda p: p[\"price_cents\"])\n    return None",
+        "new": "    found.sort(key=lambda p: p[\"price_cents\"])\n    return found"
+      }
+    ],
+    "started": 1797532127.4771981,
+    "finished": 1797532129.047415,
+    "tokens": 66,
+    "error": null
+  },
+  "candidates": [
+    {
+      "agent": "agent-4",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    found.sort(key=lambda p: p[\"price_cents\"])\n    return None",
+          "new": "    found.sort(key=lambda p: p[\"price_cents\"])\n    return found"
+        }
+      ],
+      "started": 1797532127.475455,
+      "finished": 1797532129.042546,
+      "tokens": 66,
+      "error": null
+    },
+    {
+      "agent": "agent-6",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    found.sort(key=lambda p: p[\"price_cents\"])\n    return None",
+          "new": "    found.sort(key=lambda p: p[\"price_cents\"])\n    return found"
+        }
+      ],
+      "started": 1797532127.4771981,
+      "finished": 1797532129.047415,
+      "tokens": 66,
+      "error": null
+    },
+    {
+      "agent": "agent-5",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    found.sort(key=lambda p: p[\"price_cents\"])\n    return None",
+          "new": "    found.sort(key=lambda p: p[\"price_cents\"])\n    return found"
+        }
+      ],
+      "started": 1797532127.4762828,
+      "finished": 1797532129.1070879,
+      "tokens": 66,
+      "error": null
+    },
+    {
+      "agent": "agent-1",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    found.sort(key=lambda p: p[\"price_cents\"])\n    return None",
+          "new": "    found.sort(key=lambda p: p[\"price_cents\"])\n    return found"
+        }
+      ],
+      "started": 1797532127.471914,
+      "finished": 1797532129.111958,
+      "tokens": 66,
+      "error": null
+    },
+    {
+      "agent": "agent-2",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    found.sort(key=lambda p: p[\"price_cents\"])\n    return None",
+          "new": "    found.sort(key=lambda p: p[\"price_cents\"])\n    return found"
+        }
+      ],
+      "started": 1797532127.473448,
+      "finished": 1797532129.11328,
+      "tokens": 66,
+      "error": null
+    },
+    {
+      "agent": "agent-8",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    found.sort(key=lambda p: p[\"price_cents\"])\n    return None",
+          "new": "    found.sort(key=lambda p: p[\"price_cents\"])\n    return found"
+        }
+      ],
+      "started": 1797532127.479043,
+      "finished": 1797532129.215254,
+      "tokens": 66,
+      "error": null
+    },
+    {
+      "agent": "agent-3",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    found.sort(key=lambda p: p[\"price_cents\"])\n    return None",
+          "new": "    found.sort(key=lambda p: p[\"price_cents\"])\n    return found"
+        }
+      ],
+      "started": 1797532127.474408,
+      "finished": 1797532129.7166898,
+      "tokens": 73,
+      "error": null
+    },
+    {
+      "agent": "agent-7",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    found.sort(key=lambda p: p[\"price_cents\"])\n    return None",
+          "new": "    found.sort(key=lambda p: p[\"price_cents\"])\n    return found"
+        }
+      ],
+      "started": 1797532127.478028,
+      "finished": 1797532130.355906,
+      "tokens": 75,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-4",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-5",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-1",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-2",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-8",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-3",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-6",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": true,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {},
+      "passed": true,
+      "ms": 1080
+    }
+  ],
+  "timings": {
+    "inject": 3265,
+    "detect": 3432,
+    "first_candidate": 5004,
+    "verified": 6317,
+    "swapped": 6317
+  },
+  "failed_requests": 0,
+  "total_requests": 443,
+  "escalated": false,
+  "models": [
+    "firerouter"
+  ]
+}

@@ -1,0 +1,388 @@
+{
+  "incident": {
+    "id": "inc-1797531992836-a9938c",
+    "deploy_id": "reviews-ee76f072",
+    "detected_at": 1797531992.836021,
+    "samples": [
+      {
+        "journey": "checkout",
+        "method": "POST",
+        "path": "/cart/2675/checkout",
+        "body": null,
+        "status": 409,
+        "response": "{\"detail\":\"cart is empty\"}",
+        "invariant": "order_total",
+        "ok": false,
+        "detail": "expected 3240",
+        "seed": 665403920
+      },
+      {
+        "journey": "checkout",
+        "method": "GET",
+        "path": "/products",
+        "body": null,
+        "status": 409,
+        "response": "{\"detail\":\"cart is empty\"}",
+        "invariant": "stock_decrement",
+        "ok": false,
+        "detail": "expected stock -3",
+        "seed": 665403920
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/2677",
+        "body": null,
+        "status": 500,
+        "response": "Internal Server Error",
+        "invariant": "line_total",
+        "ok": false,
+        "detail": "line_cents == unit_cents * qty",
+        "seed": 539922607
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/2677",
+        "body": null,
+        "status": 500,
+        "response": "Internal Server Error",
+        "invariant": "subtotal",
+        "ok": false,
+        "detail": "expected 0",
+        "seed": 539922607
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/2677",
+        "body": null,
+        "status": 500,
+        "response": "Internal Server Error",
+        "invariant": "discount",
+        "ok": false,
+        "detail": "expected 0",
+        "seed": 539922607
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/2677",
+        "body": null,
+        "status": 500,
+        "response": "Internal Server Error",
+        "invariant": "tax",
+        "ok": false,
+        "detail": "expected 0",
+        "seed": 539922607
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/2677",
+        "body": null,
+        "status": 500,
+        "response": "Internal Server Error",
+        "invariant": "total",
+        "ok": false,
+        "detail": "expected 0",
+        "seed": 539922607
+      }
+    ],
+    "log_tail": ""
+  },
+  "deploy": {
+    "id": "reviews-ee76f072",
+    "feature": "reviews",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_REVIEWS: dict[int, list[int]] = {}\n\n\ndef _review_summary(product_id: int) -> dict:\n    ratings = _REVIEWS.get(product_id, [])\n    count = len(ratings)\n    avg = round(sum(ratings) / count, 2) if count else 0.0\n    return {\"count\": count, \"avg\": avg}\n\n\n@app.post(\"/products/{product_id}/reviews\")\ndef add_review(product_id: int, body: dict):\n    rating = body.get(\"rating\")\n    conn = db.connect(db_path())\n    prod = conn.execute(\"SELECT id FROM products WHERE id = ?\", (product_id,)).fetchone()\n    conn.close()\n    if prod is None:\n        raise HTTPException(status_code=404, detail=\"product not found\")\n    if not isinstance(rating, int) or isinstance(rating, bool) or rating < 1 or rating > 5:\n        raise HTTPException(status_code=400, detail=\"rating must be 1..5\")\n    _REVIEWS.setdefault(product_id, []).append(rating)\n    return _review_summary(product_id)\n\n\n@app.get(\"/products/{product_id}/reviews\")\ndef get_reviews(product_id: int):\n    return _review_summary(product_id)\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/app.py",
+      "line": 134,
+      "operator": "delete_stmt",
+      "before": "def get_cart(cart_id: int):\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)\n",
+      "after": "def get_cart(cart_id: int):\n    pass\n    _cart_or_404(conn, cart_id)\n",
+      "edit": {
+        "path": "shop/app.py",
+        "old": "def get_cart(cart_id: int):\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)\n",
+        "new": "def get_cart(cart_id: int):\n    pass\n    _cart_or_404(conn, cart_id)\n"
+      }
+    },
+    "version_dir": "runs/tmp/versions/inject-reviews-ee76f072-2"
+  },
+  "winner": {
+    "agent": "agent-7",
+    "model": "nexus",
+    "edits": [
+      {
+        "path": "shop/app.py",
+        "old": "@app.get(\"/cart/{cart_id}\")\ndef get_cart(cart_id: int):\n    pass\n    _cart_or_404(conn, cart_id)",
+        "new": "@app.get(\"/cart/{cart_id}\")\ndef get_cart(cart_id: int):\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)"
+      }
+    ],
+    "started": 1797531992.844109,
+    "finished": 1797531994.049106,
+    "tokens": 107,
+    "error": null
+  },
+  "candidates": [
+    {
+      "agent": "agent-3",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "def get_cart(cart_id: int):\n    pass\n    _cart_or_404(conn, cart_id)",
+          "new": "def get_cart(cart_id: int):\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)"
+        }
+      ],
+      "started": 1797531992.839829,
+      "finished": 1797531993.9852202,
+      "tokens": 85,
+      "error": null
+    },
+    {
+      "agent": "agent-7",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "@app.get(\"/cart/{cart_id}\")\ndef get_cart(cart_id: int):\n    pass\n    _cart_or_404(conn, cart_id)",
+          "new": "@app.get(\"/cart/{cart_id}\")\ndef get_cart(cart_id: int):\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)"
+        }
+      ],
+      "started": 1797531992.844109,
+      "finished": 1797531994.049106,
+      "tokens": 107,
+      "error": null
+    },
+    {
+      "agent": "agent-2",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "def get_cart(cart_id: int):\n    pass\n    _cart_or_404(conn, cart_id)",
+          "new": "def get_cart(cart_id: int):\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)"
+        }
+      ],
+      "started": 1797531992.838638,
+      "finished": 1797531994.077066,
+      "tokens": 85,
+      "error": null
+    },
+    {
+      "agent": "agent-6",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "@app.get(\"/cart/{cart_id}\")\ndef get_cart(cart_id: int):\n    pass\n    _cart_or_404(conn, cart_id)",
+          "new": "@app.get(\"/cart/{cart_id}\")\ndef get_cart(cart_id: int):\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)"
+        }
+      ],
+      "started": 1797531992.8431768,
+      "finished": 1797531994.1084569,
+      "tokens": 107,
+      "error": null
+    },
+    {
+      "agent": "agent-8",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "@app.get(\"/cart/{cart_id}\")\ndef get_cart(cart_id: int):\n    pass\n    _cart_or_404(conn, cart_id)",
+          "new": "@app.get(\"/cart/{cart_id}\")\ndef get_cart(cart_id: int):\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)"
+        }
+      ],
+      "started": 1797531992.845047,
+      "finished": 1797531994.109041,
+      "tokens": 107,
+      "error": null
+    },
+    {
+      "agent": "agent-5",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "def get_cart(cart_id: int):\n    pass\n    _cart_or_404(conn, cart_id)",
+          "new": "def get_cart(cart_id: int):\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)"
+        }
+      ],
+      "started": 1797531992.8422332,
+      "finished": 1797531994.130283,
+      "tokens": 80,
+      "error": null
+    },
+    {
+      "agent": "agent-4",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "@app.get(\"/cart/{cart_id}\")\ndef get_cart(cart_id: int):\n    pass\n    _cart_or_404(conn, cart_id)",
+          "new": "@app.get(\"/cart/{cart_id}\")\ndef get_cart(cart_id: int):\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)"
+        }
+      ],
+      "started": 1797531992.841177,
+      "finished": 1797531994.203251,
+      "tokens": 107,
+      "error": null
+    },
+    {
+      "agent": "agent-1",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "def get_cart(cart_id: int):\n    pass\n    _cart_or_404(conn, cart_id)",
+          "new": "def get_cart(cart_id: int):\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)"
+        }
+      ],
+      "started": 1797531992.836672,
+      "finished": 1797531995.275789,
+      "tokens": 99,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-2",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-3",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-6",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-8",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-4",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-5",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-1",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-7",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": true,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {},
+      "passed": true,
+      "ms": 1058
+    }
+  ],
+  "timings": {
+    "inject": 1956,
+    "detect": 2087,
+    "first_candidate": 3236,
+    "verified": 4529,
+    "swapped": 4529
+  },
+  "failed_requests": 23,
+  "total_requests": 351,
+  "escalated": false,
+  "models": [
+    "nexus"
+  ]
+}

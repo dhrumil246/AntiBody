@@ -1,0 +1,353 @@
+{
+  "incident": {
+    "id": "inc-1797532061115-50210d",
+    "deploy_id": "wishlist-6433d0dd",
+    "detected_at": 1797532061.115029,
+    "samples": [
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/3639",
+        "body": null,
+        "status": 200,
+        "response": "{\"items\":[],\"subtotal_cents\":0,\"discount_cents\":0,\"tax_cents\":0,\"total_cents\":0}",
+        "invariant": "line_total",
+        "ok": false,
+        "detail": "line_cents == unit_cents * qty",
+        "seed": 1237572218
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/3638",
+        "body": null,
+        "status": 200,
+        "response": "{\"items\":[],\"subtotal_cents\":0,\"discount_cents\":0,\"tax_cents\":0,\"total_cents\":0}",
+        "invariant": "line_total",
+        "ok": false,
+        "detail": "line_cents == unit_cents * qty",
+        "seed": 1161782937
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/3638",
+        "body": null,
+        "status": 200,
+        "response": "{\"items\":[],\"subtotal_cents\":0,\"discount_cents\":0,\"tax_cents\":0,\"total_cents\":0}",
+        "invariant": "subtotal",
+        "ok": false,
+        "detail": "expected 3899",
+        "seed": 1161782937
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/3638",
+        "body": null,
+        "status": 200,
+        "response": "{\"items\":[],\"subtotal_cents\":0,\"discount_cents\":0,\"tax_cents\":0,\"total_cents\":0}",
+        "invariant": "tax",
+        "ok": false,
+        "detail": "expected 312",
+        "seed": 1161782937
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/3638",
+        "body": null,
+        "status": 200,
+        "response": "{\"items\":[],\"subtotal_cents\":0,\"discount_cents\":0,\"tax_cents\":0,\"total_cents\":0}",
+        "invariant": "total",
+        "ok": false,
+        "detail": "expected 4211",
+        "seed": 1161782937
+      }
+    ],
+    "log_tail": ""
+  },
+  "deploy": {
+    "id": "wishlist-6433d0dd",
+    "feature": "wishlist",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_WISHLIST: dict[str, list[int]] = {}\n\n\n@app.post(\"/wishlist/{user}\")\ndef add_wishlist(user: str, body: dict):\n    product_id = body.get(\"product_id\")\n    conn = db.connect(db_path())\n    prod = conn.execute(\"SELECT id FROM products WHERE id = ?\", (product_id,)).fetchone()\n    conn.close()\n    if prod is None:\n        raise HTTPException(status_code=404, detail=\"product not found\")\n    ids = _WISHLIST.setdefault(user, [])\n    if product_id not in ids:\n        ids.append(product_id)\n    return ids\n\n\n@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    return _WISHLIST.get(user, [])\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/app.py",
+      "line": 82,
+      "operator": "delete_stmt",
+      "before": "    needle = q.lower()\n",
+      "after": "    pass\n",
+      "edit": {
+        "path": "shop/app.py",
+        "old": "    needle = q.lower()\n",
+        "new": "    pass\n"
+      }
+    },
+    "version_dir": "runs/tmp/versions/inject-wishlist-6433d0dd-0"
+  },
+  "winner": null,
+  "candidates": [
+    {
+      "agent": "agent-1",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    rows = conn.execute(\n        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci \"\n        \"JOIN products p ON p.id = ci.product_id WHERE ci.cart_id = ? ORDER BY ci.product_id\",\n        (cart_id,),\n    ).fetchall()",
+          "new": "    rows = conn.execute(\n        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci \"\n        \"JOIN products p ON p.id = ci.product_id WHERE ci.cart_id = ? ORDER BY ci.product_id\",\n        (cart_id,),\n    ).fetchall()\n    if not rows:\n        rows = conn.execute(\n            \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci \"\n            \"JOIN products p ON p.id = ci.product_id WHERE ci.cart_id = ? ORDER BY ci.product_id\",\n            (cart_id,),\n        ).fetchall()"
+        }
+      ],
+      "started": 1797532061.1170812,
+      "finished": 1797532062.493248,
+      "tokens": 241,
+      "error": null
+    },
+    {
+      "agent": "agent-4",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    rows = conn.execute(\n        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci \"\n        \"JOIN products p ON p.id = ci.product_id WHERE ci.cart_id = ? ORDER BY ci.product_id\",\n        (cart_id,),\n    ).fetchall()",
+          "new": "    rows = conn.execute(\n        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci \"\n        \"JOIN products p ON p.id = ci.product_id WHERE ci.cart_id = ? ORDER BY ci.product_id\",\n        (cart_id,),\n    ).fetchall()\n    if not rows:\n        rows = conn.execute(\n            \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci \"\n            \"JOIN products p ON p.id = ci.product_id WHERE ci.cart_id = ? ORDER BY ci.product_id\",\n            (cart_id,),\n        ).fetchall()"
+        }
+      ],
+      "started": 1797532061.121079,
+      "finished": 1797532062.5035572,
+      "tokens": 241,
+      "error": null
+    },
+    {
+      "agent": "agent-7",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products\").fetchall()\n    conn.close()\n    pass\n    found = [dict(r) for r in rows if needle in r[\"name\"].lower()]",
+          "new": "    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products\").fetchall()\n    conn.close()\n    needle = q.lower()\n    found = [dict(r) for r in rows if needle in r[\"name\"].lower()]"
+        }
+      ],
+      "started": 1797532061.124393,
+      "finished": 1797532062.558166,
+      "tokens": 145,
+      "error": null
+    },
+    {
+      "agent": "agent-2",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    rows = conn.execute(\n        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci \"\n        \"JOIN products p ON p.id = ci.product_id WHERE ci.cart_id = ? ORDER BY ci.product_id\",\n        (cart_id,),\n    ).fetchall()",
+          "new": "    rows = conn.execute(\n        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci \"\n        \"JOIN products p ON p.id = ci.product_id WHERE ci.cart_id = ? ORDER BY ci.product_id\",\n        (cart_id,),\n    ).fetchall()\n    if not rows:\n        rows = conn.execute(\n            \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci \"\n            \"JOIN products p ON p.id = ci.product_id WHERE ci.cart_id = ? ORDER BY ci.product_id\",\n            (cart_id,),\n        ).fetchall()"
+        }
+      ],
+      "started": 1797532061.1190069,
+      "finished": 1797532062.604939,
+      "tokens": 235,
+      "error": null
+    },
+    {
+      "agent": "agent-5",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    rows = conn.execute(\n        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci \"\n        \"JOIN products p ON p.id = ci.product_id WHERE ci.cart_id = ? ORDER BY ci.product_id\",\n        (cart_id,),\n    ).fetchall()",
+          "new": "    rows = conn.execute(\n        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci \"\n        \"JOIN products p ON p.id = ci.product_id WHERE ci.cart_id = ? ORDER BY ci.product_id\",\n        (cart_id,),\n    ).fetchall()\n    if not rows:\n        return {\"items\": [], \"subtotal_cents\": 0, \"discount_cents\": 0, \"tax_cents\": 0, \"total_cents\": 0}"
+        }
+      ],
+      "started": 1797532061.122059,
+      "finished": 1797532062.6323998,
+      "tokens": 212,
+      "error": null
+    },
+    {
+      "agent": "agent-8",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products\").fetchall()\n    conn.close()\n    pass\n    found = [dict(r) for r in rows if needle in r[\"name\"].lower()]",
+          "new": "    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products\").fetchall()\n    conn.close()\n    needle = q.lower()\n    found = [dict(r) for r in rows if needle in r[\"name\"].lower()]"
+        }
+      ],
+      "started": 1797532061.1254468,
+      "finished": 1797532062.643017,
+      "tokens": 145,
+      "error": null
+    },
+    {
+      "agent": "agent-6",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products\").fetchall()\n    conn.close()\n    pass\n    found = [dict(r) for r in rows if needle in r[\"name\"].lower()]",
+          "new": "    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products\").fetchall()\n    conn.close()\n    needle = q.lower()\n    found = [dict(r) for r in rows if needle in r[\"name\"].lower()]"
+        }
+      ],
+      "started": 1797532061.123007,
+      "finished": 1797532062.649003,
+      "tokens": 145,
+      "error": null
+    },
+    {
+      "agent": "agent-3",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    rows = conn.execute(\n        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci \"\n        \"JOIN products p ON p.id = ci.product_id WHERE ci.cart_id = ? ORDER BY ci.product_id\",\n        (cart_id,),\n    ).fetchall()",
+          "new": "    rows = conn.execute(\n        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci \"\n        \"JOIN products p ON p.id = ci.product_id WHERE ci.cart_id = ? ORDER BY ci.product_id\",\n        (cart_id,),\n    ).fetchall()\n    if not rows:\n        rows = conn.execute(\n            \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci \"\n            \"JOIN products p ON p.id = ci.product_id WHERE ci.cart_id = ? ORDER BY ci.product_id\",\n            (cart_id,),\n        ).fetchall()"
+        }
+      ],
+      "started": 1797532061.120126,
+      "finished": 1797532062.7888892,
+      "tokens": 241,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-7",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-1",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-2",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-5",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-8",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-6",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-3",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-4",
+      "gates": {
+        "V1": true,
+        "V2": false,
+        "V3": true,
+        "V4": true,
+        "V5": false
+      },
+      "reasons": {
+        "V2": "       ^^^^^^\nE       NameError: name 'needle' is not defined\n\nruns/tmp/versions/verify-agent-4-6bd292/shop/app.py:89: NameError\n=========================== short test summary info ============================\nFAILED shop_tests/public/test_shop.py::test_search_sorted_and_filtered - Name...\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed, 1 passed in 0.25s\n",
+        "V5": "       ^^^^^^\nE       NameError: name 'needle' is not defined\n\nruns/tmp/versions/verify-agent-4-6bd292/shop/app.py:89: NameError\n=========================== short test summary info ============================\nFAILED shop_tests/heldout/test_heldout.py::test_search_case_insensitive - Nam...\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed, 3 passed in 0.29s\n"
+      },
+      "passed": false,
+      "ms": 1217
+    }
+  ],
+  "timings": {
+    "inject": 925,
+    "detect": 987,
+    "first_candidate": 2365,
+    "verified": 3752,
+    "swapped": 3752
+  },
+  "failed_requests": 15,
+  "total_requests": 396,
+  "escalated": false,
+  "models": [
+    "nexus"
+  ]
+}

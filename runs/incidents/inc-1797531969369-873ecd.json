@@ -1,0 +1,349 @@
+{
+  "incident": {
+    "id": "inc-1797531969369-873ecd",
+    "deploy_id": "wishlist-965e74f6",
+    "detected_at": 1797531969.369041,
+    "samples": [
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/2635",
+        "body": null,
+        "status": 500,
+        "response": "Internal Server Error",
+        "invariant": "line_total",
+        "ok": false,
+        "detail": "line_cents == unit_cents * qty",
+        "seed": 531451589
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/2635",
+        "body": null,
+        "status": 500,
+        "response": "Internal Server Error",
+        "invariant": "subtotal",
+        "ok": false,
+        "detail": "expected 15396",
+        "seed": 531451589
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/2635",
+        "body": null,
+        "status": 500,
+        "response": "Internal Server Error",
+        "invariant": "discount",
+        "ok": false,
+        "detail": "expected 1539",
+        "seed": 531451589
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/2635",
+        "body": null,
+        "status": 500,
+        "response": "Internal Server Error",
+        "invariant": "tax",
+        "ok": false,
+        "detail": "expected 1109",
+        "seed": 531451589
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/2635",
+        "body": null,
+        "status": 500,
+        "response": "Internal Server Error",
+        "invariant": "total",
+        "ok": false,
+        "detail": "expected 14966",
+        "seed": 531451589
+      }
+    ],
+    "log_tail": ""
+  },
+  "deploy": {
+    "id": "wishlist-965e74f6",
+    "feature": "wishlist",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_WISHLIST: dict[str, list[int]] = {}\n\n\n@app.post(\"/wishlist/{user}\")\ndef add_wishlist(user: str, body: dict):\n    product_id = body.get(\"product_id\")\n    conn = db.connect(db_path())\n    prod = conn.execute(\"SELECT id FROM products WHERE id = ?\", (product_id,)).fetchone()\n    conn.close()\n    if prod is None:\n        raise HTTPException(status_code=404, detail=\"product not found\")\n    ids = _WISHLIST.setdefault(user, [])\n    if product_id not in ids:\n        ids.append(product_id)\n    return ids\n\n\n@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    return _WISHLIST.get(user, [])\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/pricing.py",
+      "line": 12,
+      "operator": "return_none",
+      "before": "    return 0\n",
+      "after": "    return None\n",
+      "edit": {
+        "path": "shop/pricing.py",
+        "old": "    return 0\n",
+        "new": "    return None\n"
+      }
+    },
+    "version_dir": "runs/tmp/versions/inject-wishlist-965e74f6-0"
+  },
+  "winner": {
+    "agent": "agent-5",
+    "model": "nexus",
+    "edits": [
+      {
+        "path": "shop/pricing.py",
+        "old": "    return None",
+        "new": "    return 0"
+      }
+    ],
+    "started": 1797531969.3742762,
+    "finished": 1797531970.621313,
+    "tokens": 34,
+    "error": null
+  },
+  "candidates": [
+    {
+      "agent": "agent-3",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/pricing.py",
+          "old": "    return None",
+          "new": "    return 0"
+        }
+      ],
+      "started": 1797531969.3722281,
+      "finished": 1797531970.5797389,
+      "tokens": 34,
+      "error": null
+    },
+    {
+      "agent": "agent-5",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/pricing.py",
+          "old": "    return None",
+          "new": "    return 0"
+        }
+      ],
+      "started": 1797531969.3742762,
+      "finished": 1797531970.621313,
+      "tokens": 34,
+      "error": null
+    },
+    {
+      "agent": "agent-8",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/pricing.py",
+          "old": "    if sub >= 10000:\n        return (sub * 10) // 100\n    return None",
+          "new": "    if sub >= 10000:\n        return (sub * 10) // 100\n    return 0"
+        }
+      ],
+      "started": 1797531969.378517,
+      "finished": 1797531970.677057,
+      "tokens": 76,
+      "error": null
+    },
+    {
+      "agent": "agent-1",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/pricing.py",
+          "old": "    return None",
+          "new": "    return 0"
+        }
+      ],
+      "started": 1797531969.369587,
+      "finished": 1797531970.6875432,
+      "tokens": 34,
+      "error": null
+    },
+    {
+      "agent": "agent-7",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/pricing.py",
+          "old": "    if sub >= 10000:\n        return (sub * 10) // 100\n    return None",
+          "new": "    if sub >= 10000:\n        return (sub * 10) // 100\n    return 0"
+        }
+      ],
+      "started": 1797531969.377589,
+      "finished": 1797531970.739866,
+      "tokens": 76,
+      "error": null
+    },
+    {
+      "agent": "agent-4",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/pricing.py",
+          "old": "    if sub >= 10000:\n        return (sub * 10) // 100\n    return None",
+          "new": "    if sub >= 10000:\n        return (sub * 10) // 100\n    return 0"
+        }
+      ],
+      "started": 1797531969.373195,
+      "finished": 1797531970.828928,
+      "tokens": 76,
+      "error": null
+    },
+    {
+      "agent": "agent-6",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/pricing.py",
+          "old": "    return None",
+          "new": "    return 0"
+        }
+      ],
+      "started": 1797531969.3766122,
+      "finished": 1797531970.8448389,
+      "tokens": 34,
+      "error": null
+    },
+    {
+      "agent": "agent-2",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/pricing.py",
+          "old": "    if sub >= 10000:\n        return (sub * 10) // 100\n    return None",
+          "new": "    if sub >= 10000:\n        return (sub * 10) // 100\n    return 0"
+        }
+      ],
+      "started": 1797531969.3711889,
+      "finished": 1797531971.660086,
+      "tokens": 93,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-8",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-3",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-7",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-1",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-4",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-6",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-5",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": true,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {},
+      "passed": true,
+      "ms": 953
+    }
+  ],
+  "timings": {
+    "inject": 890,
+    "detect": 1021,
+    "first_candidate": 2232,
+    "verified": 3312,
+    "swapped": 3313
+  },
+  "failed_requests": 30,
+  "total_requests": 278,
+  "escalated": false,
+  "models": [
+    "nexus"
+  ]
+}

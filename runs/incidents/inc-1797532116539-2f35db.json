@@ -1,0 +1,325 @@
+{
+  "incident": {
+    "id": "inc-1797532116539-2f35db",
+    "deploy_id": "wishlist-a44132b8",
+    "detected_at": 1797532116.539459,
+    "samples": [
+      {
+        "journey": "bad_qty",
+        "method": "GET",
+        "path": "/products",
+        "body": null,
+        "status": 0,
+        "response": "",
+        "invariant": "status",
+        "ok": false,
+        "detail": "no products",
+        "seed": 980724396
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/products",
+        "body": null,
+        "status": 0,
+        "response": "",
+        "invariant": "status",
+        "ok": false,
+        "detail": "no products",
+        "seed": 1459833774
+      },
+      {
+        "journey": "gift_card",
+        "method": "GET",
+        "path": "/products",
+        "body": null,
+        "status": 0,
+        "response": "",
+        "invariant": "status",
+        "ok": false,
+        "detail": "no products",
+        "seed": 1737768273
+      }
+    ],
+    "log_tail": "Traceback (most recent call last):\n  File \"<frozen runpy>\", line 198, in _run_module_as_main\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/uvicorn/__main__.py\", line 4, in <module>\n    uvicorn.main()\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/click/core.py\", line 1653, in __call__\n    return self.main(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/click/core.py\", line 1560, in main\n    rv = self.invoke(ctx)\n         ^^^^^^^^^^^^^^^^\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/click/core.py\", line 1414, in invoke\n    return ctx.invoke(self.callback, **ctx.params)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/click/core.py\", line 911, in invoke\n    return callback(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/uvicorn/main.py\", line 476, in main\n    run(\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/uvicorn/main.py\", line 654, in run\n    config.load_app()\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/uvicorn/config.py\", line 437, in load_app\n    return import_from_string(self.app)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/uvicorn/importer.py\", line 19, in import_from_string\n    module = importlib.import_module(module_str)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/importlib/__init__.py\", line 90, in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"<frozen importlib._bootstrap>\", line 1387, in _gcd_import\n  File \"<frozen importlib._bootstrap>\", line 1360, in _find_and_load\n  File \"<frozen importlib._bootstrap>\", line 1331, in _find_and_load_unlocked\n  File \"<frozen importlib._bootstrap>\", line 935, in _load_unlocked\n  File \"<frozen importlib._bootstrap_external>\", line 995, in exec_module\n  File \"<frozen importlib._bootstrap>\", line 488, in _call_with_frames_removed\n  File \"/Users/dhrumilamin/Projects/nexus-ai/runs/tmp/versions/inject-wishlist-a44132b8-0/shop/app.py\", line 18, in <module>\n    db.init(db_path())\n            ^^^^^^^^^\n  File \"/Users/dhrumilamin/Projects/nexus-ai/runs/tmp/versions/inject-wishlist-a44132b8-0/shop/app.py\", line 14, in db_path\n    Path(path).parent.mkdir(parents=True, exist_ok=True)\n         ^^^^\nNameError: name 'path' is not defined. Did you mean: 'Path'?"
+  },
+  "deploy": {
+    "id": "wishlist-a44132b8",
+    "feature": "wishlist",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_WISHLIST: dict[str, list[int]] = {}\n\n\n@app.post(\"/wishlist/{user}\")\ndef add_wishlist(user: str, body: dict):\n    product_id = body.get(\"product_id\")\n    conn = db.connect(db_path())\n    prod = conn.execute(\"SELECT id FROM products WHERE id = ?\", (product_id,)).fetchone()\n    conn.close()\n    if prod is None:\n        raise HTTPException(status_code=404, detail=\"product not found\")\n    ids = _WISHLIST.setdefault(user, [])\n    if product_id not in ids:\n        ids.append(product_id)\n    return ids\n\n\n@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    return _WISHLIST.get(user, [])\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/app.py",
+      "line": 13,
+      "operator": "delete_stmt",
+      "before": "    path = os.environ.get(\"SHOP_DB\", DEFAULT_DB)\n",
+      "after": "    pass\n",
+      "edit": {
+        "path": "shop/app.py",
+        "old": "    path = os.environ.get(\"SHOP_DB\", DEFAULT_DB)\n",
+        "new": "    pass\n"
+      }
+    },
+    "version_dir": "runs/tmp/versions/inject-wishlist-a44132b8-0"
+  },
+  "winner": {
+    "agent": "agent-6",
+    "model": "firerouter",
+    "edits": [
+      {
+        "path": "shop/app.py",
+        "old": "def db_path() -> str:\n    pass\n    Path(path).parent.mkdir(parents=True, exist_ok=True)\n    return path",
+        "new": "def db_path() -> str:\n    path = os.environ.get(\"SHOP_DB\", DEFAULT_DB)\n    Path(path).parent.mkdir(parents=True, exist_ok=True)\n    return path"
+      }
+    ],
+    "started": 1797532116.547102,
+    "finished": 1797532118.354075,
+    "tokens": 106,
+    "error": null
+  },
+  "candidates": [
+    {
+      "agent": "agent-6",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "def db_path() -> str:\n    pass\n    Path(path).parent.mkdir(parents=True, exist_ok=True)\n    return path",
+          "new": "def db_path() -> str:\n    path = os.environ.get(\"SHOP_DB\", DEFAULT_DB)\n    Path(path).parent.mkdir(parents=True, exist_ok=True)\n    return path"
+        }
+      ],
+      "started": 1797532116.547102,
+      "finished": 1797532118.354075,
+      "tokens": 106,
+      "error": null
+    },
+    {
+      "agent": "agent-5",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "def db_path() -> str:\n    pass\n    Path(path).parent.mkdir(parents=True, exist_ok=True)\n    return path",
+          "new": "def db_path() -> str:\n    path = os.environ.get(\"SHOP_DB\", DEFAULT_DB)\n    Path(path).parent.mkdir(parents=True, exist_ok=True)\n    return path"
+        }
+      ],
+      "started": 1797532116.54527,
+      "finished": 1797532118.355069,
+      "tokens": 100,
+      "error": null
+    },
+    {
+      "agent": "agent-2",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "def db_path() -> str:\n    pass\n    Path(path).parent.mkdir(parents=True, exist_ok=True)\n    return path",
+          "new": "def db_path() -> str:\n    path = os.environ.get(\"SHOP_DB\", DEFAULT_DB)\n    Path(path).parent.mkdir(parents=True, exist_ok=True)\n    return path"
+        }
+      ],
+      "started": 1797532116.5420349,
+      "finished": 1797532118.3560572,
+      "tokens": 106,
+      "error": null
+    },
+    {
+      "agent": "agent-3",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "def db_path() -> str:\n    pass\n    Path(path).parent.mkdir(parents=True, exist_ok=True)\n    return path",
+          "new": "def db_path() -> str:\n    path = os.environ.get(\"SHOP_DB\", DEFAULT_DB)\n    Path(path).parent.mkdir(parents=True, exist_ok=True)\n    return path"
+        }
+      ],
+      "started": 1797532116.5431108,
+      "finished": 1797532118.45623,
+      "tokens": 106,
+      "error": null
+    },
+    {
+      "agent": "agent-7",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "def db_path() -> str:\n    pass\n    Path(path).parent.mkdir(parents=True, exist_ok=True)\n    return path",
+          "new": "def db_path() -> str:\n    path = os.environ.get(\"SHOP_DB\", DEFAULT_DB)\n    Path(path).parent.mkdir(parents=True, exist_ok=True)\n    return path"
+        }
+      ],
+      "started": 1797532116.548737,
+      "finished": 1797532118.460596,
+      "tokens": 106,
+      "error": null
+    },
+    {
+      "agent": "agent-8",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "def db_path() -> str:\n    pass\n    Path(path).parent.mkdir(parents=True, exist_ok=True)\n    return path",
+          "new": "def db_path() -> str:\n    path = os.environ.get(\"SHOP_DB\", DEFAULT_DB)\n    Path(path).parent.mkdir(parents=True, exist_ok=True)\n    return path"
+        }
+      ],
+      "started": 1797532116.55009,
+      "finished": 1797532118.82354,
+      "tokens": 106,
+      "error": null
+    },
+    {
+      "agent": "agent-4",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "def db_path() -> str:\n    pass\n    Path(path).parent.mkdir(parents=True, exist_ok=True)\n    return path",
+          "new": "def db_path() -> str:\n    path = os.environ.get(\"SHOP_DB\", DEFAULT_DB)\n    Path(path).parent.mkdir(parents=True, exist_ok=True)\n    return path"
+        }
+      ],
+      "started": 1797532116.544224,
+      "finished": 1797532118.830632,
+      "tokens": 94,
+      "error": null
+    },
+    {
+      "agent": "agent-1",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "def db_path() -> str:\n    pass\n    Path(path).parent.mkdir(parents=True, exist_ok=True)\n    return path",
+          "new": "def db_path() -> str:\n    path = os.environ.get(\"SHOP_DB\", DEFAULT_DB)\n    Path(path).parent.mkdir(parents=True, exist_ok=True)\n    return path"
+        }
+      ],
+      "started": 1797532116.540261,
+      "finished": 1797532123.846675,
+      "tokens": 106,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-2",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-5",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-3",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-7",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-8",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-4",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-6",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": true,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {},
+      "passed": true,
+      "ms": 1016
+    }
+  ],
+  "timings": {
+    "inject": 567,
+    "detect": 619,
+    "first_candidate": 2436,
+    "verified": 7927,
+    "swapped": 7927
+  },
+  "failed_requests": 314,
+  "total_requests": 327,
+  "escalated": false,
+  "models": [
+    "firerouter"
+  ]
+}

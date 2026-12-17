@@ -1,0 +1,328 @@
+{
+  "incident": {
+    "id": "inc-1797532065788-eea26c",
+    "deploy_id": "wishlist-d3078bee",
+    "detected_at": 1797532065.7886379,
+    "samples": [
+      {
+        "journey": "checkout",
+        "method": "POST",
+        "path": "/cart/3694/checkout",
+        "body": null,
+        "status": 409,
+        "response": "{\"detail\":\"cart is empty\"}",
+        "invariant": "order_total",
+        "ok": false,
+        "detail": "expected 17494",
+        "seed": 1540956561
+      },
+      {
+        "journey": "checkout",
+        "method": "GET",
+        "path": "/products",
+        "body": null,
+        "status": 409,
+        "response": "{\"detail\":\"cart is empty\"}",
+        "invariant": "stock_decrement",
+        "ok": false,
+        "detail": "expected stock 16",
+        "seed": 1540956561
+      },
+      {
+        "journey": "bad_qty",
+        "method": "POST",
+        "path": "/cart/3695/items",
+        "body": {
+          "product_id": 11,
+          "qty": 0
+        },
+        "status": 200,
+        "response": "{\"detail\":\"invalid qty\"}",
+        "invariant": "status",
+        "ok": false,
+        "detail": "qty=0 must be rejected",
+        "seed": 187144143
+      }
+    ],
+    "log_tail": ""
+  },
+  "deploy": {
+    "id": "wishlist-d3078bee",
+    "feature": "wishlist",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_WISHLIST: dict[str, list[int]] = {}\n\n\n@app.post(\"/wishlist/{user}\")\ndef add_wishlist(user: str, body: dict):\n    product_id = body.get(\"product_id\")\n    conn = db.connect(db_path())\n    prod = conn.execute(\"SELECT id FROM products WHERE id = ?\", (product_id,)).fetchone()\n    conn.close()\n    if prod is None:\n        raise HTTPException(status_code=404, detail=\"product not found\")\n    ids = _WISHLIST.setdefault(user, [])\n    if product_id not in ids:\n        ids.append(product_id)\n    return ids\n\n\n@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    return _WISHLIST.get(user, [])\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/app.py",
+      "line": 115,
+      "operator": "status_code",
+      "before": "        raise HTTPException(status_code=400, detail=\"invalid qty\")\n",
+      "after": "        raise HTTPException(status_code=200, detail=\"invalid qty\")\n",
+      "edit": {
+        "path": "shop/app.py",
+        "old": "        raise HTTPException(status_code=400, detail=\"invalid qty\")\n",
+        "new": "        raise HTTPException(status_code=200, detail=\"invalid qty\")\n"
+      }
+    },
+    "version_dir": "runs/tmp/versions/inject-wishlist-d3078bee-0"
+  },
+  "winner": {
+    "agent": "agent-7",
+    "model": "firerouter",
+    "edits": [
+      {
+        "path": "shop/app.py",
+        "old": "        raise HTTPException(status_code=200, detail=\"invalid qty\")",
+        "new": "        raise HTTPException(status_code=400, detail=\"invalid qty\")"
+      }
+    ],
+    "started": 1797532065.795443,
+    "finished": 1797532067.326446,
+    "tokens": 58,
+    "error": null
+  },
+  "candidates": [
+    {
+      "agent": "agent-7",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "        raise HTTPException(status_code=200, detail=\"invalid qty\")",
+          "new": "        raise HTTPException(status_code=400, detail=\"invalid qty\")"
+        }
+      ],
+      "started": 1797532065.795443,
+      "finished": 1797532067.326446,
+      "tokens": 58,
+      "error": null
+    },
+    {
+      "agent": "agent-8",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "        raise HTTPException(status_code=200, detail=\"invalid qty\")",
+          "new": "        raise HTTPException(status_code=400, detail=\"invalid qty\")"
+        }
+      ],
+      "started": 1797532065.796549,
+      "finished": 1797532067.375276,
+      "tokens": 58,
+      "error": null
+    },
+    {
+      "agent": "agent-1",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "        raise HTTPException(status_code=200, detail=\"invalid qty\")",
+          "new": "        raise HTTPException(status_code=400, detail=\"invalid qty\")"
+        }
+      ],
+      "started": 1797532065.789539,
+      "finished": 1797532067.4086668,
+      "tokens": 58,
+      "error": null
+    },
+    {
+      "agent": "agent-5",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "raise HTTPException(status_code=200, detail=\"invalid qty\")",
+          "new": "raise HTTPException(status_code=400, detail=\"invalid qty\")"
+        }
+      ],
+      "started": 1797532065.793654,
+      "finished": 1797532067.410662,
+      "tokens": 56,
+      "error": null
+    },
+    {
+      "agent": "agent-4",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "        raise HTTPException(status_code=200, detail=\"invalid qty\")",
+          "new": "        raise HTTPException(status_code=400, detail=\"invalid qty\")"
+        }
+      ],
+      "started": 1797532065.79278,
+      "finished": 1797532067.4220831,
+      "tokens": 58,
+      "error": null
+    },
+    {
+      "agent": "agent-6",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "        raise HTTPException(status_code=200, detail=\"invalid qty\")",
+          "new": "        raise HTTPException(status_code=400, detail=\"invalid qty\")"
+        }
+      ],
+      "started": 1797532065.794505,
+      "finished": 1797532067.453279,
+      "tokens": 58,
+      "error": null
+    },
+    {
+      "agent": "agent-2",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "        raise HTTPException(status_code=200, detail=\"invalid qty\")",
+          "new": "        raise HTTPException(status_code=400, detail=\"invalid qty\")"
+        }
+      ],
+      "started": 1797532065.7909708,
+      "finished": 1797532067.4649642,
+      "tokens": 58,
+      "error": null
+    },
+    {
+      "agent": "agent-3",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "        raise HTTPException(status_code=200, detail=\"invalid qty\")",
+          "new": "        raise HTTPException(status_code=400, detail=\"invalid qty\")"
+        }
+      ],
+      "started": 1797532065.791839,
+      "finished": 1797532067.577041,
+      "tokens": 58,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-1",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-5",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-4",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-6",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-2",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-3",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-7",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": true,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {},
+      "passed": true,
+      "ms": 2060
+    }
+  ],
+  "timings": {
+    "inject": 934,
+    "detect": 961,
+    "first_candidate": 2500,
+    "verified": 4763,
+    "swapped": 4764
+  },
+  "failed_requests": 0,
+  "total_requests": 454,
+  "escalated": false,
+  "models": [
+    "firerouter"
+  ]
+}

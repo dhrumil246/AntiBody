@@ -9,7 +9,7 @@ from antibody import llm as llm_mod
 from antibody.detect import Detector
 from antibody.edits import EditError, parse_edits
 from antibody.evidence import INCIDENTS_DIR, save as save_evidence
-from antibody.inject import build_deploy, list_features
+from antibody.inject import build_deploy, list_features, load_feature
 from antibody.proxy import Proxy
 from antibody.runner import AppProcess, StartupError
 from antibody.swarm import STRATEGIES, build_prompt, run_swarm
@@ -91,8 +91,8 @@ class Antibody:
         if inc is not None and not fut.done():
             fut.set_result((inc, now))
 
-    async def break_once(self, rng: random.Random) -> HealResult:
-        if self.busy:
+    async def break_once(self, rng: random.Random, _already_busy: bool = False) -> HealResult:
+        if self.busy and not _already_busy:
             raise RuntimeError("busy")
         self.busy = True
         self._t0 = time.time()
@@ -115,7 +115,7 @@ class Antibody:
             self.proxy.set_upstream(BROKEN_PORT)
             t_swap = time.time()
             inject_ms = int((t_swap - t0) * 1000)
-            self._emit("injected", feature=feature, deploy_id=deploy.id, ms=inject_ms)
+            self._emit("injected", feature=feature, deploy_id=deploy.id, ms=inject_ms, n=self.n)
 
             self.detector.reset()
             self.detector.deploy_id = deploy.id
@@ -146,13 +146,18 @@ class Antibody:
                     times["last"] = now
                     if c.error is None and c.edits and times["first"] is None:
                         times["first"] = now
-                        self._emit("candidate", agent=c.agent, tokens=c.tokens,
-                                   ms=int((now - t0) * 1000))
+                    tok_s = round(c.tokens / max(c.finished - c.started, 1e-3), 1)
+                    self._emit("candidate", agent=c.agent, tokens=c.tokens, tok_s=tok_s,
+                               edits=len(c.edits), error=c.error,
+                               ms=int((now - t0) * 1000))
                     candidates.append(c)
                     yield c
 
             winner, reports, winner_port = await first_passing(
                 deploy.version_dir, deploy, incident, wrapped())
+            for rep in reports:
+                self._emit("gates", agent=rep.agent, gates=rep.gates, passed=rep.passed,
+                           ms=int((time.time() - t0) * 1000))
             t_verified = time.time()
             escalated = False
 
@@ -189,11 +194,14 @@ class Antibody:
                 "swapped": 0,
             }
 
+            title = load_feature(deploy.feature, self.base / "deploys")[0]
             if winner is not None:
                 self.proxy.set_upstream(winner_port)
                 t_swapped = time.time()
                 self._emit("verified", agent=winner.agent, ms=int((t_verified - t0) * 1000))
-                self._emit("swapped", port=winner_port, ms=int((t_swapped - t0) * 1000))
+                self._emit("swapped", port=winner_port, ms=int((t_swapped - t0) * 1000),
+                           incident=incident.id, feature=deploy.feature, feature_title=title,
+                           winner=winner.agent, timings=timings)
                 if self._broken_proc is not None:
                     await self._broken_proc.stop()
                     self._broken_proc = None
@@ -212,7 +220,8 @@ class Antibody:
                 if self._broken_proc is not None:
                     await self._broken_proc.stop()
                     self._broken_proc = None
-                self._emit("unhealed", ms=int((t_swapped - t0) * 1000))
+                self._emit("unhealed", ms=int((t_swapped - t0) * 1000), incident=incident.id,
+                           feature=deploy.feature, feature_title=title)
 
             timings["swapped"] = int((t_swapped - t0) * 1000)
             total, failed = self.proxy.since(t_swap)

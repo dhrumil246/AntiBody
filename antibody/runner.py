@@ -44,6 +44,9 @@ class AppProcess:
                 try:
                     r = await client.get(url)
                     if r.status_code == 200:
+                        # Make sure the server answering is the process we just spawned,
+                        # not a stale process already holding the port.
+                        await asyncio.sleep(0.05)
                         if self.proc.returncode is not None:
                             raise StartupError(self.log_tail())
                         return

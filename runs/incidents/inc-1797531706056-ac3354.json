@@ -1,0 +1,311 @@
+{
+  "incident": {
+    "id": "inc-1797531706056-ac3354",
+    "deploy_id": "wishlist-954fc1ad",
+    "detected_at": 1797531706.056422,
+    "samples": [
+      {
+        "journey": "bad_qty",
+        "method": "POST",
+        "path": "/cart/512/items",
+        "body": {
+          "product_id": 8,
+          "qty": 0
+        },
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "status",
+        "ok": false,
+        "detail": "qty=0 must be rejected",
+        "seed": 328497165
+      }
+    ],
+    "log_tail": ""
+  },
+  "deploy": {
+    "id": "wishlist-954fc1ad",
+    "feature": "wishlist",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_WISHLIST: dict[str, list[int]] = {}\n\n\n@app.post(\"/wishlist/{user}\")\ndef add_wishlist(user: str, body: dict):\n    product_id = body.get(\"product_id\")\n    conn = db.connect(db_path())\n    prod = conn.execute(\"SELECT id FROM products WHERE id = ?\", (product_id,)).fetchone()\n    conn.close()\n    if prod is None:\n        raise HTTPException(status_code=404, detail=\"product not found\")\n    ids = _WISHLIST.setdefault(user, [])\n    if product_id not in ids:\n        ids.append(product_id)\n    return ids\n\n\n@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    return _WISHLIST.get(user, [])\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/app.py",
+      "line": 92,
+      "operator": "delete_stmt",
+      "before": "    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n    conn.commit()\n    cart_id = cur.lastrowid\n",
+      "after": "    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n    pass\n    cart_id = cur.lastrowid\n",
+      "edit": {
+        "path": "shop/app.py",
+        "old": "    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n    conn.commit()\n    cart_id = cur.lastrowid\n",
+        "new": "    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n    pass\n    cart_id = cur.lastrowid\n"
+      }
+    },
+    "version_dir": "runs/tmp/versions/inject-wishlist-954fc1ad-1"
+  },
+  "winner": null,
+  "candidates": [
+    {
+      "agent": "agent-6",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "def add_item(cart_id: int, item: CartItemIn):\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)",
+          "new": "def add_item(cart_id: int, item: CartItemIn):\n    if item.qty < 1:\n        raise HTTPException(status_code=400, detail=\"invalid qty\")\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)"
+        }
+      ],
+      "started": 1797531706.0632079,
+      "finished": 1797531707.387226,
+      "tokens": 129,
+      "error": null
+    },
+    {
+      "agent": "agent-7",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    _cart_or_404(conn, cart_id)\n    prod = conn.execute(\n        \"SELECT id, price_cents, stock FROM products WHERE id = ?\", (item.product_id,)\n    ).fetchone()",
+          "new": "    if item.qty < 1:\n        conn.close()\n        raise HTTPException(status_code=400, detail=\"invalid qty\")\n    _cart_or_404(conn, cart_id)\n    prod = conn.execute(\n        \"SELECT id, price_cents, stock FROM products WHERE id = ?\", (item.product_id,)\n    ).fetchone()"
+        }
+      ],
+      "started": 1797531706.065183,
+      "finished": 1797531707.424078,
+      "tokens": 157,
+      "error": null
+    },
+    {
+      "agent": "agent-3",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)\n    prod = conn.execute(",
+          "new": "    if item.qty < 1:\n        raise HTTPException(status_code=400, detail=\"invalid qty\")\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)\n    prod = conn.execute("
+        }
+      ],
+      "started": 1797531706.060139,
+      "finished": 1797531707.4497359,
+      "tokens": 109,
+      "error": null
+    },
+    {
+      "agent": "agent-8",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)\n    prod = conn.execute(",
+          "new": "    if item.qty < 1:\n        raise HTTPException(status_code=400, detail=\"invalid qty\")\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)\n    prod = conn.execute("
+        }
+      ],
+      "started": 1797531706.066252,
+      "finished": 1797531707.451038,
+      "tokens": 103,
+      "error": null
+    },
+    {
+      "agent": "agent-4",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "def add_item(cart_id: int, item: CartItemIn):\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)",
+          "new": "def add_item(cart_id: int, item: CartItemIn):\n    if item.qty < 1:\n        raise HTTPException(status_code=400, detail=\"invalid qty\")\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)"
+        }
+      ],
+      "started": 1797531706.061169,
+      "finished": 1797531707.478966,
+      "tokens": 124,
+      "error": null
+    },
+    {
+      "agent": "agent-2",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "def add_item(cart_id: int, item: CartItemIn):\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)",
+          "new": "def add_item(cart_id: int, item: CartItemIn):\n    if item.qty < 1:\n        raise HTTPException(status_code=400, detail=\"invalid qty\")\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)"
+        }
+      ],
+      "started": 1797531706.0591831,
+      "finished": 1797531707.501504,
+      "tokens": 129,
+      "error": null
+    },
+    {
+      "agent": "agent-1",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)\n    prod = conn.execute(\n        \"SELECT id, price_cents, stock FROM products WHERE id = ?\", (item.product_id,)\n    ).fetchone()\n    if prod is None:\n        conn.close()\n        raise HTTPException(status_code=404, detail=\"product not found\")\n    existing = conn.execute(\n        \"SELECT qty FROM cart_items WHERE cart_id = ? AND product_id = ?\",\n        (cart_id, item.product_id),\n    ).fetchone()\n    new_qty = item.qty if existing is None else existing[\"qty\"] + item.qty\n    if item.qty < 1 or new_qty > prod[\"stock\"]:\n        conn.close()\n        raise HTTPException(status_code=400, detail=\"invalid qty\")",
+          "new": "    if item.qty < 1:\n        raise HTTPException(status_code=400, detail=\"invalid qty\")\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)\n    prod = conn.execute(\n        \"SELECT id, price_cents, stock FROM products WHERE id = ?\", (item.product_id,)\n    ).fetchone()\n    if prod is None:\n        conn.close()\n        raise HTTPException(status_code=404, detail=\"product not found\")\n    existing = conn.execute(\n        \"SELECT qty FROM cart_items WHERE cart_id = ? AND product_id = ?\",\n        (cart_id, item.product_id),\n    ).fetchone()\n    new_qty = item.qty if existing is None else existing[\"qty\"] + item.qty\n    if new_qty > prod[\"stock\"]:\n        conn.close()\n        raise HTTPException(status_code=400, detail=\"invalid qty\")"
+        }
+      ],
+      "started": 1797531706.057312,
+      "finished": 1797531707.995174,
+      "tokens": 454,
+      "error": null
+    },
+    {
+      "agent": "agent-5",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)\n    prod = conn.execute(",
+          "new": "    conn = db.connect(db_path())\n    if item.qty < 1:\n        conn.close()\n        raise HTTPException(status_code=400, detail=\"invalid qty\")\n    _cart_or_404(conn, cart_id)\n    prod = conn.execute("
+        }
+      ],
+      "started": 1797531706.0621922,
+      "finished": 1797531708.252662,
+      "tokens": 115,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-6",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-8",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-4",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-2",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-1",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-5",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-7",
+      "gates": {
+        "V1": true,
+        "V2": false,
+        "V3": false,
+        "V4": true,
+        "V5": false
+      },
+      "reasons": {
+        "V2": "4-c262-483d-a032-7d47843f20e6'\n    warnings.warn(\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED shop_tests/public/test_shop.py::test_cart_totals - assert 404 == 200\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed, 2 passed, 1 warning in 0.16s\n",
+        "V3": "bad_qty:status",
+        "V5": "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE       KeyError: 'discount_cents'\n\nshop_tests/heldout/test_heldout.py:12: KeyError\n=========================== short test summary info ============================\nFAILED shop_tests/heldout/test_heldout.py::test_discount_boundary - KeyError:...\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.15s\n"
+      },
+      "passed": false,
+      "ms": 1416
+    },
+    {
+      "agent": "agent-3",
+      "gates": {
+        "V1": true,
+        "V2": false,
+        "V3": false,
+        "V4": true,
+        "V5": false
+      },
+      "reasons": {
+        "V2": "  assert 404 == 200\nE        +  where 404 = <Response [404 Not Found]>.status_code\n\nshop_tests/public/test_shop.py:27: AssertionError\n=========================== short test summary info ============================\nFAILED shop_tests/public/test_shop.py::test_cart_totals - assert 404 == 200\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed, 2 passed in 0.17s\n",
+        "V3": "bad_qty:status",
+        "V5": "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE       KeyError: 'discount_cents'\n\nshop_tests/heldout/test_heldout.py:12: KeyError\n=========================== short test summary info ============================\nFAILED shop_tests/heldout/test_heldout.py::test_discount_boundary - KeyError:...\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 0.13s\n"
+      },
+      "passed": false,
+      "ms": 1413
+    }
+  ],
+  "timings": {
+    "inject": 1422,
+    "detect": 1593,
+    "first_candidate": 2923,
+    "verified": 4539,
+    "swapped": 4539
+  },
+  "failed_requests": 0,
+  "total_requests": 363,
+  "escalated": false,
+  "models": [
+    "nexus"
+  ]
+}

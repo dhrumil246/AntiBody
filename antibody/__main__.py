@@ -86,16 +86,76 @@ def _swarm_spike(n: int) -> None:
     asyncio.run(go())
 
 
+def _up() -> None:
+    import uvicorn
+
+    from antibody.heal import Antibody
+    from antibody.server import create_app
+
+    model = os.environ.get("ANTIBODY_FAST_MODEL", "nexus")
+    n = int(os.environ.get("ANTIBODY_SWARM_N", 8))
+    ab = Antibody(Path("."), model, n)
+
+    async def serve():
+        await ab.up()
+        server = uvicorn.Server(uvicorn.Config(create_app(ab), host="127.0.0.1", port=8000,
+                                               log_level="warning"))
+        try:
+            await server.serve()
+        finally:
+            await ab.close()
+
+    asyncio.run(serve())
+
+
+def _replay(target: str) -> None:
+    from antibody import evidence
+
+    p = Path(target)
+    files = sorted(p.glob("*.json")) if p.is_dir() else [p]
+    all_match = True
+    for f in files:
+        res = evidence.replay(f)
+        all_match = all_match and res["matches"]
+        gates = "".join(g[-1] if res["gates"].get(g) else "x" for g in ("V1", "V2", "V3", "V4", "V5"))
+        print(f"{f.stem}: gates={gates or '-'} matches: {str(res['matches']).lower()}")
+    if not files:
+        raise SystemExit(f"no evidence files in {target}")
+    raise SystemExit(0 if all_match else 1)
+
+
+def _bench(n: int, seed: int, models: str | None) -> None:
+    from antibody import bench
+
+    if not models:
+        models = f"{os.environ.get('ANTIBODY_FAST_MODEL', 'nexus')},{os.environ.get('ANTIBODY_SLOW_MODEL', 'firerouter')}"
+    md = asyncio.run(bench.run(n, seed, [m for m in models.split(",") if m]))
+    print(md.read_text())
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(prog="antibody")
     sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("up", help="run the live shop, heal loop and dashboard on :8000")
+    rp = sub.add_parser("replay", help="re-verify saved incidents offline with no model calls")
+    rp.add_argument("target", help="evidence file or directory")
+    bp = sub.add_parser("bench", help="run n seeded incidents per model and write the report")
+    bp.add_argument("--n", type=int, default=30)
+    bp.add_argument("--seed", type=int, default=1)
+    bp.add_argument("--models", default=None, help="comma-separated; default: fast and slow from env")
     sp = sub.add_parser("spike", help="measure latency and tokens/s on Fireworks models")
     sp.add_argument("--models", default=None, help="comma-separated; default: fast and slow from env")
     sp.add_argument("--n", type=int, default=int(os.environ.get("ANTIBODY_SWARM_N", 8)))
     sp.add_argument("--swarm", action="store_true", help="run one live swarm on a hand-made incident")
     args = ap.parse_args()
 
-    if args.cmd == "spike":
+    if args.cmd == "up":
+        _up()
+    elif args.cmd == "replay":
+        _replay(args.target)
+    elif args.cmd == "bench":
+        _bench(args.n, args.seed, args.models)
+    elif args.cmd == "spike":
         if args.swarm:
             _swarm_spike(args.n)
             return

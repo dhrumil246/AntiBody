@@ -19,3 +19,28 @@ def save(result: HealResult, out_dir: Path = INCIDENTS_DIR) -> Path:
 
 def load(path: Path) -> HealResult:
     return HealResult.from_dict(json.loads(Path(path).read_text()))
+
+
+def replay(path: Path, base: Path | None = None, port: int = 8116) -> dict:
+    """Re-run V1-V5 from saved evidence with zero model calls."""
+    import asyncio
+
+    from antibody.inject import load_feature
+    from antibody.verify import gauntlet
+    from antibody.versions import make_version
+
+    result = load(path)
+    if result.winner is None:
+        return {"matches": True, "gates": {}, "saved_gates": {}, "note": "unhealed incident"}
+    base = Path(base) if base else Path(".")
+    _, feature_edits = load_feature(result.deploy.feature, base / "deploys")
+    broken = make_version(base, feature_edits + [result.deploy.mutant.edit],
+                          f"replay-{result.incident.id}")
+    rep = asyncio.run(gauntlet(broken, result.deploy, result.incident, result.winner,
+                               port, keep_on_pass=False))
+    saved = next((r for r in result.reports
+                  if r.agent == result.winner.agent and r.passed), None)
+    saved_gates = saved.gates if saved else {}
+    matches = rep.passed and rep.gates == saved_gates
+    return {"matches": matches, "gates": rep.gates, "saved_gates": saved_gates,
+            "reasons": rep.reasons}

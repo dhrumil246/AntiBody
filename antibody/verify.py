@@ -42,8 +42,7 @@ def _tests_hash() -> str:
     return h.hexdigest()
 
 
-async def _pytest(version: Path, rel_dir: str) -> tuple[bool, str]:
-    before = _tests_hash()
+async def _pytest(version: Path, rel_dir: str, expected_hash: str) -> tuple[bool, str]:
     r = await asyncio.create_subprocess_exec(
         sys.executable, "-m", "pytest", "-q", "-x", str(TESTS_ROOT / rel_dir),
         cwd=str(TESTS_ROOT), env=_minimal_env(version),
@@ -58,7 +57,7 @@ async def _pytest(version: Path, rel_dir: str) -> tuple[bool, str]:
             r.kill()
             await r.wait()
     text = out.decode(errors="replace")
-    if _tests_hash() != before:
+    if _tests_hash() != expected_hash:
         return False, "tests modified during run"
     m = re.search(r"(\d+) passed", text)
     ok = (r.returncode == 0 and m is not None and int(m.group(1)) >= 1
@@ -91,6 +90,8 @@ async def gauntlet(live_dir: Path, deploy: Deploy, incident: Incident, cand: Can
     except EditError as e:
         reasons["V1"] = e.reason
         return report()
+    # Snapshot the test tree before any candidate code is started.
+    tests_hash = _tests_hash()
     proc = AppProcess(version, port, version / "verify.db")
     _PROCS[port] = proc
     passed = False
@@ -111,10 +112,10 @@ async def gauntlet(live_dir: Path, deploy: Deploy, incident: Incident, cand: Can
             return not bad, ", ".join(bad[:4])
 
         results = await asyncio.gather(
-            _pytest(version, "shop_tests/public"),
+            _pytest(version, "shop_tests/public", tests_hash),
             v3(),
-            _pytest(version, f"shop_tests/features/{deploy.feature}"),
-            _pytest(version, "shop_tests/heldout"),
+            _pytest(version, f"shop_tests/features/{deploy.feature}", tests_hash),
+            _pytest(version, "shop_tests/heldout", tests_hash),
         )
         for gate, (ok, why) in zip(("V2", "V3", "V4", "V5"), results):
             gates[gate] = ok

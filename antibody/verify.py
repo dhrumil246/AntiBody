@@ -1,6 +1,8 @@
 """Five-gate verifier gauntlet: V1 starts, V2 public tests, V3 replay, V4 feature tests, V5 held-out."""
 import asyncio
+import hashlib
 import os
+import re
 import sys
 import time
 import uuid
@@ -32,7 +34,16 @@ def _minimal_env(version: Path) -> dict:
     return env
 
 
+def _tests_hash() -> str:
+    h = hashlib.sha256()
+    for p in sorted((TESTS_ROOT / "shop_tests").rglob("*.py")):
+        h.update(str(p.relative_to(TESTS_ROOT)).encode())
+        h.update(p.read_bytes())
+    return h.hexdigest()
+
+
 async def _pytest(version: Path, rel_dir: str) -> tuple[bool, str]:
+    before = _tests_hash()
     r = await asyncio.create_subprocess_exec(
         sys.executable, "-m", "pytest", "-q", "-x", str(TESTS_ROOT / rel_dir),
         cwd=str(TESTS_ROOT), env=_minimal_env(version),
@@ -41,10 +52,18 @@ async def _pytest(version: Path, rel_dir: str) -> tuple[bool, str]:
     try:
         out, _ = await asyncio.wait_for(r.communicate(), timeout=PYTEST_TIMEOUT)
     except asyncio.TimeoutError:
-        r.kill()
-        await r.wait()
         return False, "timeout"
-    return r.returncode == 0, out.decode(errors="replace")[-400:]
+    finally:
+        if r.returncode is None:
+            r.kill()
+            await r.wait()
+    text = out.decode(errors="replace")
+    if _tests_hash() != before:
+        return False, "tests modified during run"
+    m = re.search(r"(\d+) passed", text)
+    ok = (r.returncode == 0 and m is not None and int(m.group(1)) >= 1
+          and " failed" not in text and " error" not in text)
+    return ok, text[-400:]
 
 
 async def gauntlet(live_dir: Path, deploy: Deploy, incident: Incident, cand: Candidate,
@@ -62,6 +81,9 @@ async def gauntlet(live_dir: Path, deploy: Deploy, incident: Incident, cand: Can
         return report()
     if not cand.edits:
         reasons["V1"] = "no_edits"
+        return report()
+    if port in _PROCS:
+        reasons["V1"] = "port_in_use"
         return report()
 
     try:

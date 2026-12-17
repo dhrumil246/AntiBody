@@ -44,6 +44,8 @@ class AppProcess:
                 try:
                     r = await client.get(url)
                     if r.status_code == 200:
+                        if self.proc.returncode is not None:
+                            raise StartupError(self.log_tail())
                         return
                 except httpx.HTTPError:
                     pass

@@ -74,6 +74,7 @@ class Sample(_Ser):
     invariant: str
     ok: bool
     detail: str
+    seed: int = 0
 
 
 @dataclass

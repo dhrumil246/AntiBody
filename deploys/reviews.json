@@ -1,0 +1,11 @@
+{
+  "feature": "reviews",
+  "title": "Product reviews",
+  "edits": [
+    {
+      "path": "shop/app.py",
+      "old": "# @anchor:routes",
+      "new": "_REVIEWS: dict[int, list[int]] = {}\n\n\ndef _review_summary(product_id: int) -> dict:\n    ratings = _REVIEWS.get(product_id, [])\n    count = len(ratings)\n    avg = round(sum(ratings) / count, 2) if count else 0.0\n    return {\"count\": count, \"avg\": avg}\n\n\n@app.post(\"/products/{product_id}/reviews\")\ndef add_review(product_id: int, body: dict):\n    rating = body.get(\"rating\")\n    conn = db.connect(db_path())\n    prod = conn.execute(\"SELECT id FROM products WHERE id = ?\", (product_id,)).fetchone()\n    conn.close()\n    if prod is None:\n        raise HTTPException(status_code=404, detail=\"product not found\")\n    if not isinstance(rating, int) or isinstance(rating, bool) or rating < 1 or rating > 5:\n        raise HTTPException(status_code=400, detail=\"rating must be 1..5\")\n    _REVIEWS.setdefault(product_id, []).append(rating)\n    return _review_summary(product_id)\n\n\n@app.get(\"/products/{product_id}/reviews\")\ndef get_reviews(product_id: int):\n    return _review_summary(product_id)\n\n# @anchor:routes"
+    }
+  ]
+}

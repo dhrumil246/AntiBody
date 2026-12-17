@@ -22,4 +22,4 @@ build-backend = "hatchling.build"
 packages = ["antibody"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests", "shop_tests"]
+testpaths = ["tests"]

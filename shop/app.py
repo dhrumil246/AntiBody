@@ -105,13 +105,14 @@ def add_item(cart_id: int, item: CartItemIn):
     if prod is None:
         conn.close()
         raise HTTPException(status_code=404, detail="product not found")
-    if item.qty < 1 or item.qty > prod["stock"]:
-        conn.close()
-        raise HTTPException(status_code=400, detail="invalid qty")
     existing = conn.execute(
         "SELECT qty FROM cart_items WHERE cart_id = ? AND product_id = ?",
         (cart_id, item.product_id),
     ).fetchone()
+    new_qty = item.qty if existing is None else existing["qty"] + item.qty
+    if item.qty < 1 or new_qty > prod["stock"]:
+        conn.close()
+        raise HTTPException(status_code=400, detail="invalid qty")
     if existing is None:
         conn.execute(
             "INSERT INTO cart_items (cart_id, product_id, qty) VALUES (?, ?, ?)",
@@ -141,10 +142,22 @@ def get_cart(cart_id: int):
 def checkout(cart_id: int):
     conn = db.connect(db_path())
     _cart_or_404(conn, cart_id)
+    conn.isolation_level = None
+    conn.execute("BEGIN IMMEDIATE")
     view = cart_view(conn, cart_id)
     if not view["items"]:
+        conn.execute("ROLLBACK")
         conn.close()
         raise HTTPException(status_code=409, detail="cart is empty")
+    for it in view["items"]:
+        cur = conn.execute(
+            "UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ?",
+            (it["qty"], it["product_id"], it["qty"]),
+        )
+        if cur.rowcount == 0:
+            conn.execute("ROLLBACK")
+            conn.close()
+            raise HTTPException(status_code=409, detail="insufficient stock")
     cur = conn.execute(
         "INSERT INTO orders (total_cents) VALUES (?)", (view["total_cents"],)
     )
@@ -154,12 +167,8 @@ def checkout(cart_id: int):
             "INSERT INTO order_items (order_id, product_id, qty, unit_cents) VALUES (?, ?, ?, ?)",
             (order_id, it["product_id"], it["qty"], it["unit_cents"]),
         )
-        conn.execute(
-            "UPDATE products SET stock = stock - ? WHERE id = ?",
-            (it["qty"], it["product_id"]),
-        )
     conn.execute("DELETE FROM cart_items WHERE cart_id = ?", (cart_id,))
-    conn.commit()
+    conn.execute("COMMIT")
     conn.close()
     return {"order_id": order_id, "total_cents": view["total_cents"]}
 

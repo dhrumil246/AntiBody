@@ -1,0 +1,152 @@
+"""Five-gate verifier gauntlet: V1 starts, V2 public tests, V3 replay, V4 feature tests, V5 held-out."""
+import asyncio
+import os
+import sys
+import time
+import uuid
+from pathlib import Path
+from typing import AsyncIterator
+
+from antibody.edits import EditError
+from antibody.runner import AppProcess, StartupError
+from antibody.traffic import replay_samples
+from antibody.types import Candidate, Deploy, GateReport, Incident
+from antibody.versions import make_version
+
+TESTS_ROOT = Path(__file__).resolve().parent.parent
+PORT_BASE = 8110
+PYTEST_TIMEOUT = 10.0
+
+_PROCS: dict[int, AppProcess] = {}
+
+
+async def stop_app(port: int) -> None:
+    proc = _PROCS.pop(port, None)
+    if proc is not None:
+        await proc.stop()
+
+
+def _minimal_env(version: Path) -> dict:
+    env = {k: os.environ[k] for k in ("PATH", "HOME", "LANG", "TMPDIR") if k in os.environ}
+    env["SHOP_DIR"] = str(version)
+    return env
+
+
+async def _pytest(version: Path, rel_dir: str) -> tuple[bool, str]:
+    r = await asyncio.create_subprocess_exec(
+        sys.executable, "-m", "pytest", "-q", "-x", str(TESTS_ROOT / rel_dir),
+        cwd=str(TESTS_ROOT), env=_minimal_env(version),
+        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
+    )
+    try:
+        out, _ = await asyncio.wait_for(r.communicate(), timeout=PYTEST_TIMEOUT)
+    except asyncio.TimeoutError:
+        r.kill()
+        await r.wait()
+        return False, "timeout"
+    return r.returncode == 0, out.decode(errors="replace")[-400:]
+
+
+async def gauntlet(live_dir: Path, deploy: Deploy, incident: Incident, cand: Candidate,
+                   port: int, keep_on_pass: bool = True) -> GateReport:
+    t0 = time.perf_counter()
+    gates = {"V1": False, "V2": False, "V3": False, "V4": False, "V5": False}
+    reasons: dict[str, str] = {}
+
+    def report() -> GateReport:
+        return GateReport(agent=cand.agent, gates=gates, reasons=reasons,
+                          passed=all(gates.values()), ms=int((time.perf_counter() - t0) * 1000))
+
+    if cand.error:
+        reasons["V1"] = cand.error
+        return report()
+    if not cand.edits:
+        reasons["V1"] = "no_edits"
+        return report()
+
+    try:
+        version = make_version(live_dir, cand.edits, f"verify-{cand.agent}-{uuid.uuid4().hex[:6]}")
+    except EditError as e:
+        reasons["V1"] = e.reason
+        return report()
+    proc = AppProcess(version, port, version / "verify.db")
+    _PROCS[port] = proc
+    passed = False
+    try:
+        try:
+            await proc.start(timeout=5.0)
+        except StartupError as e:
+            reasons["V1"] = "startup_failed"
+            reasons["V1_log"] = e.log_tail[-500:]
+            return report()
+        gates["V1"] = True
+
+        async def v3() -> tuple[bool, str]:
+            fresh = await replay_samples(f"http://127.0.0.1:{port}", incident.samples)
+            bad = [f"{s.journey}:{s.invariant}" for s in fresh if not s.ok]
+            if not fresh:
+                return False, "no replayed samples"
+            return not bad, ", ".join(bad[:4])
+
+        results = await asyncio.gather(
+            _pytest(version, "shop_tests/public"),
+            v3(),
+            _pytest(version, f"shop_tests/features/{deploy.feature}"),
+            _pytest(version, "shop_tests/heldout"),
+        )
+        for gate, (ok, why) in zip(("V2", "V3", "V4", "V5"), results):
+            gates[gate] = ok
+            if not ok:
+                reasons[gate] = why
+        passed = all(gates.values())
+        return report()
+    finally:
+        if not passed or not keep_on_pass:
+            _PROCS.pop(port, None)
+            await proc.stop()
+
+
+async def first_passing(live_dir: Path, deploy: Deploy, incident: Incident,
+                        candidates: AsyncIterator[Candidate], max_parallel: int = 3
+                        ) -> tuple[Candidate | None, list[GateReport], int]:
+    free: asyncio.Queue[int] = asyncio.Queue()
+    for i in range(max_parallel):
+        free.put_nowait(PORT_BASE + i)
+    running: dict[asyncio.Task, tuple[Candidate, int]] = {}
+    reports: list[GateReport] = []
+    winner: Candidate | None = None
+    winner_port = 0
+    exhausted = False
+    it = candidates.__aiter__()
+    try:
+        while winner is None:
+            while not exhausted and len(running) < max_parallel:
+                try:
+                    cand = await it.__anext__()
+                except StopAsyncIteration:
+                    exhausted = True
+                    break
+                port = await free.get()
+                task = asyncio.create_task(
+                    gauntlet(live_dir, deploy, incident, cand, port, keep_on_pass=True))
+                running[task] = (cand, port)
+            if not running:
+                break
+            done, _ = await asyncio.wait(running, return_when=asyncio.FIRST_COMPLETED)
+            for task in done:
+                cand, port = running.pop(task)
+                rep = task.result()
+                reports.append(rep)
+                if rep.passed:
+                    winner, winner_port = cand, port
+                    break
+                free.put_nowait(port)
+            if winner is not None:
+                for t in running:
+                    t.cancel()
+                await asyncio.gather(*running, return_exceptions=True)
+                break
+    finally:
+        if hasattr(it, "aclose"):
+            await it.aclose()
+    return winner, reports, winner_port

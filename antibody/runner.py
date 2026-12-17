@@ -25,8 +25,8 @@ class AppProcess:
     async def start(self, timeout: float = 5.0) -> None:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         log = open(self.log_path, "ab")
-        env = dict(os.environ,
-                   SHOP_DB=str(self.db_path.resolve()),
+        env = {k: os.environ[k] for k in ("PATH", "HOME", "LANG", "TMPDIR") if k in os.environ}
+        env.update(SHOP_DB=str(self.db_path.resolve()),
                    PYTHONPATH=str(self.version_dir.resolve()))
         self.proc = await asyncio.create_subprocess_exec(
             sys.executable, "-m", "uvicorn", "shop.app:app",

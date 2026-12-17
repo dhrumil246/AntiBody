@@ -50,7 +50,12 @@ def create_app(antibody, incidents_dir: Path | None = None, base: Path | None = 
 
     @app.get("/", response_class=HTMLResponse)
     def index():
-        return (STATIC / "index.html").read_text()
+        return HTMLResponse(
+            (STATIC / "index.html").read_text(),
+            headers={"Content-Security-Policy":
+                     "default-src 'self'; script-src 'self' 'unsafe-inline'; "
+                     "style-src 'self' 'unsafe-inline'; connect-src 'self'"},
+        )
 
     @app.get("/events")
     async def events():

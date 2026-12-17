@@ -1,0 +1,139 @@
+{
+  "incident": {
+    "id": "inc-1797531868024-7b1c3c",
+    "deploy_id": "wishlist-d3078bee",
+    "detected_at": 1797531868.02416,
+    "samples": [
+      {
+        "journey": "bad_qty",
+        "method": "POST",
+        "path": "/cart/1308/items",
+        "body": {
+          "product_id": 12,
+          "qty": 0
+        },
+        "status": 200,
+        "response": "{\"detail\":\"invalid qty\"}",
+        "invariant": "status",
+        "ok": false,
+        "detail": "qty=0 must be rejected",
+        "seed": 772050718
+      }
+    ],
+    "log_tail": ""
+  },
+  "deploy": {
+    "id": "wishlist-d3078bee",
+    "feature": "wishlist",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_WISHLIST: dict[str, list[int]] = {}\n\n\n@app.post(\"/wishlist/{user}\")\ndef add_wishlist(user: str, body: dict):\n    product_id = body.get(\"product_id\")\n    conn = db.connect(db_path())\n    prod = conn.execute(\"SELECT id FROM products WHERE id = ?\", (product_id,)).fetchone()\n    conn.close()\n    if prod is None:\n        raise HTTPException(status_code=404, detail=\"product not found\")\n    ids = _WISHLIST.setdefault(user, [])\n    if product_id not in ids:\n        ids.append(product_id)\n    return ids\n\n\n@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    return _WISHLIST.get(user, [])\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/app.py",
+      "line": 115,
+      "operator": "status_code",
+      "before": "        raise HTTPException(status_code=400, detail=\"invalid qty\")\n",
+      "after": "        raise HTTPException(status_code=200, detail=\"invalid qty\")\n",
+      "edit": {
+        "path": "shop/app.py",
+        "old": "        raise HTTPException(status_code=400, detail=\"invalid qty\")\n",
+        "new": "        raise HTTPException(status_code=200, detail=\"invalid qty\")\n"
+      }
+    },
+    "version_dir": "runs/tmp/versions/inject-wishlist-d3078bee-0"
+  },
+  "winner": {
+    "agent": "agent-6",
+    "model": "nexus",
+    "edits": [
+      {
+        "path": "shop/app.py",
+        "old": "        raise HTTPException(status_code=200, detail=\"invalid qty\")",
+        "new": "        raise HTTPException(status_code=400, detail=\"invalid qty\")"
+      }
+    ],
+    "started": 1797531868.450667,
+    "finished": 1797531869.79839,
+    "tokens": 58,
+    "error": null
+  },
+  "candidates": [
+    {
+      "agent": "agent-6",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "        raise HTTPException(status_code=200, detail=\"invalid qty\")",
+          "new": "        raise HTTPException(status_code=400, detail=\"invalid qty\")"
+        }
+      ],
+      "started": 1797531868.450667,
+      "finished": 1797531869.79839,
+      "tokens": 58,
+      "error": null
+    },
+    {
+      "agent": "agent-3",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "raise HTTPException(status_code=200, detail=\"invalid qty\")",
+          "new": "raise HTTPException(status_code=400, detail=\"invalid qty\")"
+        }
+      ],
+      "started": 1797531868.432054,
+      "finished": 1797531869.834226,
+      "tokens": 56,
+      "error": null
+    },
+    {
+      "agent": "agent-4",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "raise HTTPException(status_code=200, detail=\"invalid qty\")",
+          "new": "raise HTTPException(status_code=400, detail=\"invalid qty\")"
+        }
+      ],
+      "started": 1797531868.438432,
+      "finished": 1797531869.87377,
+      "tokens": 56,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-6",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": true,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {},
+      "passed": true,
+      "ms": 2212
+    }
+  ],
+  "timings": {
+    "inject": 943,
+    "detect": 1127,
+    "first_candidate": 2902,
+    "verified": 5300,
+    "swapped": 5300
+  },
+  "failed_requests": 0,
+  "total_requests": 427,
+  "escalated": false,
+  "models": [
+    "nexus"
+  ]
+}

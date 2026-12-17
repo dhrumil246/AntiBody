@@ -99,6 +99,10 @@ const STAGES = [["injected", "injected"], ["detected", "detected"], ["first_cand
 const state = { t: {}, lanes: {}, incident: null };
 
 function fmtMs(ms) { return ms == null ? "–" : (ms / 1000).toFixed(2) + "s"; }
+function esc(s) {
+  return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
 
 function renderTimeline() {
   document.getElementById("timeline").innerHTML = STAGES.map(([k, label]) => {
@@ -118,11 +122,11 @@ function renderLanes() {
     const gates = l.gates ? Object.entries(l.gates).map(([g, ok]) =>
       `<span class="gate ${ok ? "ok" : "no"}">${g.slice(1)}</span>`).join("") : "";
     let cls = "lane", note = "thinking…";
-    if (l.error) { cls += " failed"; note = "error: " + l.error.slice(0, 40); }
-    else if (l.edits != null) { cls += " candidate"; note = `${l.edits} edit(s) · ${l.tokens} tok · ${l.tok_s} tok/s`; }
+    if (l.error) { cls += " failed"; note = "error: " + esc(String(l.error).slice(0, 40)); }
+    else if (l.edits != null) { cls += " candidate"; note = `${Number(l.edits)} edit(s) · ${Number(l.tokens)} tok · ${Number(l.tok_s)} tok/s`; }
     if (l.gates) { cls += l.passed ? " passed" : " failed"; note += l.passed ? " · passed" : " · failed"; }
     else if (!l.edits && !l.error) cls += " thinking";
-    return `<div class="${cls}"><div class="name">${n}</div><div>${note}</div><div class="gates">${gates}</div></div>`;
+    return `<div class="${cls}"><div class="name">${esc(n)}</div><div>${note}</div><div class="gates">${gates}</div></div>`;
   }).join("");
   document.getElementById("swarm_tok").textContent = tokN ? `· ${tok.toFixed(0)} tok/s` : "";
 }
@@ -201,9 +205,9 @@ async function refreshIncidents() {
   if (!r.ok) return;
   const list = await r.json();
   document.getElementById("incidents").innerHTML = list.map(i => `<tr>
-    <td>${i.id}</td><td>${i.feature_title || i.feature}</td><td>${i.operator}</td>
-    <td>${i.healed ? "yes (" + i.winner + ")" : "no"}</td>
-    <td>${fmtMs(i.timings.swapped)}</td><td>${i.failed_requests} / ${i.total_requests}</td></tr>`).join("");
+    <td>${esc(i.id)}</td><td>${esc(i.feature_title || i.feature)}</td><td>${esc(i.operator)}</td>
+    <td>${i.healed ? "yes (" + esc(i.winner) + ")" : "no"}</td>
+    <td>${fmtMs(i.timings.swapped)}</td><td>${Number(i.failed_requests)} / ${Number(i.total_requests)}</td></tr>`).join("");
   const healed = list.filter(i => i.healed);
   document.getElementById("totals").textContent = `${list.length} / ${healed.length}`;
   if (healed.length) {

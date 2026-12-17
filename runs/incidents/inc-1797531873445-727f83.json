@@ -1,0 +1,349 @@
+{
+  "incident": {
+    "id": "inc-1797531873445-727f83",
+    "deploy_id": "wishlist-4a0c9ca2",
+    "detected_at": 1797531873.445363,
+    "samples": [
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/1366",
+        "body": null,
+        "status": 200,
+        "response": "{\"items\":[{\"product_id\":9,\"qty\":2,\"unit_cents\":8999,\"line_cents\":4499}],\"subtotal_cents\":4499,\"discount_cents\":0,\"tax_cents\":360,\"total_cents\":4859}",
+        "invariant": "line_total",
+        "ok": false,
+        "detail": "line_cents == unit_cents * qty",
+        "seed": 1313082594
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/1366",
+        "body": null,
+        "status": 200,
+        "response": "{\"items\":[{\"product_id\":9,\"qty\":2,\"unit_cents\":8999,\"line_cents\":4499}],\"subtotal_cents\":4499,\"discount_cents\":0,\"tax_cents\":360,\"total_cents\":4859}",
+        "invariant": "subtotal",
+        "ok": false,
+        "detail": "expected 17998",
+        "seed": 1313082594
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/1366",
+        "body": null,
+        "status": 200,
+        "response": "{\"items\":[{\"product_id\":9,\"qty\":2,\"unit_cents\":8999,\"line_cents\":4499}],\"subtotal_cents\":4499,\"discount_cents\":0,\"tax_cents\":360,\"total_cents\":4859}",
+        "invariant": "discount",
+        "ok": false,
+        "detail": "expected 1799",
+        "seed": 1313082594
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/1366",
+        "body": null,
+        "status": 200,
+        "response": "{\"items\":[{\"product_id\":9,\"qty\":2,\"unit_cents\":8999,\"line_cents\":4499}],\"subtotal_cents\":4499,\"discount_cents\":0,\"tax_cents\":360,\"total_cents\":4859}",
+        "invariant": "tax",
+        "ok": false,
+        "detail": "expected 1296",
+        "seed": 1313082594
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/1366",
+        "body": null,
+        "status": 200,
+        "response": "{\"items\":[{\"product_id\":9,\"qty\":2,\"unit_cents\":8999,\"line_cents\":4499}],\"subtotal_cents\":4499,\"discount_cents\":0,\"tax_cents\":360,\"total_cents\":4859}",
+        "invariant": "total",
+        "ok": false,
+        "detail": "expected 17495",
+        "seed": 1313082594
+      }
+    ],
+    "log_tail": ""
+  },
+  "deploy": {
+    "id": "wishlist-4a0c9ca2",
+    "feature": "wishlist",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_WISHLIST: dict[str, list[int]] = {}\n\n\n@app.post(\"/wishlist/{user}\")\ndef add_wishlist(user: str, body: dict):\n    product_id = body.get(\"product_id\")\n    conn = db.connect(db_path())\n    prod = conn.execute(\"SELECT id FROM products WHERE id = ?\", (product_id,)).fetchone()\n    conn.close()\n    if prod is None:\n        raise HTTPException(status_code=404, detail=\"product not found\")\n    ids = _WISHLIST.setdefault(user, [])\n    if product_id not in ids:\n        ids.append(product_id)\n    return ids\n\n\n@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    return _WISHLIST.get(user, [])\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/pricing.py",
+      "line": 2,
+      "operator": "swap_arith",
+      "before": "    return unit_cents * qty\n",
+      "after": "    return unit_cents // qty\n",
+      "edit": {
+        "path": "shop/pricing.py",
+        "old": "    return unit_cents * qty\n",
+        "new": "    return unit_cents // qty\n"
+      }
+    },
+    "version_dir": "runs/tmp/versions/inject-wishlist-4a0c9ca2-0"
+  },
+  "winner": {
+    "agent": "agent-6",
+    "model": "nexus",
+    "edits": [
+      {
+        "path": "shop/pricing.py",
+        "old": "def line_cents(unit_cents: int, qty: int) -> int:\n    return unit_cents // qty",
+        "new": "def line_cents(unit_cents: int, qty: int) -> int:\n    return unit_cents * qty"
+      }
+    ],
+    "started": 1797531873.451144,
+    "finished": 1797531874.727747,
+    "tokens": 83,
+    "error": null
+  },
+  "candidates": [
+    {
+      "agent": "agent-1",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/pricing.py",
+          "old": "def line_cents(unit_cents: int, qty: int) -> int:\n    return unit_cents // qty",
+          "new": "def line_cents(unit_cents: int, qty: int) -> int:\n    return unit_cents * qty"
+        }
+      ],
+      "started": 1797531873.445913,
+      "finished": 1797531874.553177,
+      "tokens": 83,
+      "error": null
+    },
+    {
+      "agent": "agent-6",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/pricing.py",
+          "old": "def line_cents(unit_cents: int, qty: int) -> int:\n    return unit_cents // qty",
+          "new": "def line_cents(unit_cents: int, qty: int) -> int:\n    return unit_cents * qty"
+        }
+      ],
+      "started": 1797531873.451144,
+      "finished": 1797531874.727747,
+      "tokens": 83,
+      "error": null
+    },
+    {
+      "agent": "agent-4",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/pricing.py",
+          "old": "def line_cents(unit_cents: int, qty: int) -> int:\n    return unit_cents // qty",
+          "new": "def line_cents(unit_cents: int, qty: int) -> int:\n    return unit_cents * qty"
+        }
+      ],
+      "started": 1797531873.4491389,
+      "finished": 1797531874.758601,
+      "tokens": 83,
+      "error": null
+    },
+    {
+      "agent": "agent-2",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/pricing.py",
+          "old": "def line_cents(unit_cents: int, qty: int) -> int:\n    return unit_cents // qty",
+          "new": "def line_cents(unit_cents: int, qty: int) -> int:\n    return unit_cents * qty"
+        }
+      ],
+      "started": 1797531873.447351,
+      "finished": 1797531874.817132,
+      "tokens": 83,
+      "error": null
+    },
+    {
+      "agent": "agent-3",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/pricing.py",
+          "old": "    return unit_cents // qty",
+          "new": "    return unit_cents * qty"
+        }
+      ],
+      "started": 1797531873.448273,
+      "finished": 1797531874.858351,
+      "tokens": 43,
+      "error": null
+    },
+    {
+      "agent": "agent-7",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/pricing.py",
+          "old": "def line_cents(unit_cents: int, qty: int) -> int:\n    return unit_cents // qty",
+          "new": "def line_cents(unit_cents: int, qty: int) -> int:\n    return unit_cents * qty"
+        }
+      ],
+      "started": 1797531873.4527621,
+      "finished": 1797531874.873177,
+      "tokens": 83,
+      "error": null
+    },
+    {
+      "agent": "agent-8",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/pricing.py",
+          "old": "    return unit_cents // qty",
+          "new": "    return unit_cents * qty"
+        }
+      ],
+      "started": 1797531873.454092,
+      "finished": 1797531874.8849332,
+      "tokens": 43,
+      "error": null
+    },
+    {
+      "agent": "agent-5",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/pricing.py",
+          "old": "    return unit_cents // qty",
+          "new": "    return unit_cents * qty"
+        }
+      ],
+      "started": 1797531873.449972,
+      "finished": 1797531875.30799,
+      "tokens": 43,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-1",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-2",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-3",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-7",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-8",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-5",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "port_in_use"
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-6",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": true,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {},
+      "passed": true,
+      "ms": 2311
+    }
+  ],
+  "timings": {
+    "inject": 933,
+    "detect": 995,
+    "first_candidate": 2103,
+    "verified": 4740,
+    "swapped": 4740
+  },
+  "failed_requests": 0,
+  "total_requests": 422,
+  "escalated": false,
+  "models": [
+    "nexus"
+  ]
+}

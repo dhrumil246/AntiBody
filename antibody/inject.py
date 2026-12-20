@@ -64,8 +64,10 @@ async def build_planted_deploy(base: Path, feature: str, edit: Edit, operator: s
                                rng: random.Random, seeds: int = 3) -> Deploy:
     """Apply the feature plus a viewer-planted edit; keep it only if live traffic notices.
 
-    Same rule as random mutants: a bug users can't see is rejected, and held-out or feature
-    tests are never consulted.
+    A bug users can't see is rejected, and held-out or feature tests are never consulted.
+    Every seeded pass must fail: a bug that only shows up now and then (say, one rating out
+    of five) would never reach the detector's three failures a second, and the heal would
+    time out after the bug was already live.
     """
     title, feature_edits = load_feature(feature, Path(base) / "deploys")
     deploy_id = f"{feature}-planted-{rng.randrange(1 << 32):08x}"
@@ -87,13 +89,20 @@ async def build_planted_deploy(base: Path, feature: str, edit: Edit, operator: s
     except StartupError:
         return deploy  # the app crashes on boot: every request fails, which traffic sees
     try:
+        seen = 0
         for _ in range(seeds):
             samples = await run_all_once(f"http://127.0.0.1:{SCRATCH_PORT}",
                                          seed=rng.randrange(1 << 31))
-            if any(not s.ok for s in samples):
-                return deploy
+            seen += any(not s.ok for s in samples)
     finally:
         await proc.stop()
+    if seen == seeds:
+        return deploy
+    if seen:
+        raise NoVisibleMutant(
+            f"Live traffic only sometimes notices that bug in {title}: customer journeys failed "
+            f"in {seen} of {seeds} trial runs, too rarely to trip the detector. Pick a line that "
+            "every checkout, cart or feature request goes through.")
     raise NoVisibleMutant(
         f"Live traffic didn't notice that bug in {title}: no customer journey fails on it. "
         "Antibody heals bugs users can see. Try a line on a checkout, cart or feature path.")

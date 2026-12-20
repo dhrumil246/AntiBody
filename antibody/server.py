@@ -17,6 +17,8 @@ from antibody.edits import EditError
 from antibody.inject import NoVisibleMutant, build_planted_deploy, list_features, load_feature
 from antibody.pr import load_record
 from antibody.types import HealResult
+from antibody.auth import Auth, build_auth_router
+from antibody.sandbox import Sandbox
 from antibody.workspace_api import build_router
 from antibody.workspaces import Workspaces
 
@@ -65,9 +67,35 @@ def create_app(antibody, incidents_dir: Path | None = None, base: Path | None = 
     inc_dir = Path(incidents_dir) if incidents_dir else antibody.incidents_dir
     base_dir = Path(base) if base else antibody.base
 
+    auth = Auth.from_env()
+    # Strangers' code never runs outside a container; on your own PC it is a choice.
+    isolate = auth is not None or os.environ.get("ANTIBODY_SANDBOX", "") == "docker"
     app.include_router(build_router(Workspaces(
-        antibody.model, antibody.n, antibody.llm,
-        example=os.environ.get("ANTIBODY_PR_REPO", ""))))
+        antibody.model, antibody.n, antibody.llm, example=os.environ.get("ANTIBODY_PR_REPO", ""),
+        sandbox=Sandbox() if isolate else None), auth))
+    if auth is not None:
+        app.include_router(build_auth_router(auth))
+
+    def _refuse(request: Request) -> JSONResponse | None:
+        """Who may break the demo shop: this PC's dashboard, or a signed-in visitor."""
+        if auth is None:
+            return _cross_origin(request)
+        if request.headers.get("origin", auth.public_url) != auth.public_url:
+            return JSONResponse({"error": "cross-origin request refused"}, status_code=403)
+        if auth.session(request) is None:
+            return JSONResponse({"error": "Sign in with GitHub first"}, status_code=401)
+        return None
+
+    # Every open page gets every event, instead of the pages taking events from each other.
+    viewers: set[asyncio.Queue] = set()
+    pump: asyncio.Task | None = None
+
+    async def _pump():
+        while True:
+            ev = await antibody.events.get()
+            for q in list(viewers):
+                if not q.full():
+                    q.put_nowait(ev)
 
     assets = STATIC / "assets"
     if assets.is_dir():
@@ -90,11 +118,26 @@ def create_app(antibody, incidents_dir: Path | None = None, base: Path | None = 
     @app.get("/events")
     async def events():
         async def stream():
+            nonlocal pump
+            mine: asyncio.Queue = asyncio.Queue(maxsize=1000)
+            viewers.add(mine)
+            if pump is None or pump.done():
+                pump = asyncio.create_task(_pump())
+            try:
+                async for line in _lines(mine):
+                    yield line
+            finally:
+                viewers.discard(mine)
+                if not viewers and pump is not None:
+                    pump.cancel()
+                    pump = None
+
+        async def _lines(mine: asyncio.Queue):
             prev_total = antibody.proxy.counters["total"]
             prev_t = time.time()
             while True:
                 try:
-                    ev = await asyncio.wait_for(antibody.events.get(), timeout=1.0)
+                    ev = await asyncio.wait_for(mine.get(), timeout=1.0)
                     if not (ev.get("stage") == "customer"
                             and time.time() - ev.get("ts", 0) > STALE_CUSTOMER_S):
                         yield f"data: {json.dumps(ev)}\n\n"
@@ -123,7 +166,7 @@ def create_app(antibody, incidents_dir: Path | None = None, base: Path | None = 
 
     @app.post("/break")
     async def break_app(request: Request):
-        if (refused := _cross_origin(request)) is not None:
+        if (refused := _refuse(request)) is not None:
             return refused
         if antibody.busy:
             return JSONResponse({"busy": True}, status_code=409)
@@ -136,6 +179,7 @@ def create_app(antibody, incidents_dir: Path | None = None, base: Path | None = 
         return {
             "model": antibody.model,
             "agents": antibody.n,
+            "hosted": auth is not None,
             "has_model_key": bool(os.environ.get("FIREWORKS_API_KEY")),
             "pr_repo": antibody.pr.repo if antibody.pr is not None else None,
             "features": [{"feature": f, "title": load_feature(f, base_dir / "deploys")[0]}
@@ -150,7 +194,7 @@ def create_app(antibody, incidents_dir: Path | None = None, base: Path | None = 
 
     @app.post("/plant")
     async def plant_bug(request: Request):
-        if (refused := _cross_origin(request)) is not None:
+        if (refused := _refuse(request)) is not None:
             return refused
         try:
             body = await request.json()
@@ -159,6 +203,10 @@ def create_app(antibody, incidents_dir: Path | None = None, base: Path | None = 
         feature = body.get("feature") if isinstance(body, dict) else None
         if feature not in list_features(base_dir / "deploys"):
             return JSONResponse({"error": "unknown feature"}, status_code=400)
+        if auth is not None and body.get("custom") is not None:
+            # A typed line is run by the shop on this server, outside any container.
+            return JSONResponse({"error": "Typing your own code only works on your own PC"},
+                                status_code=403)
         if antibody.busy:
             return JSONResponse({"busy": True}, status_code=409)
         antibody.busy = True

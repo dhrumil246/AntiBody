@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { addWorkspace, checkWorkspace, fetchRepos, fetchWorkspace, fetchWorkspaces, removeWorkspace } from '../lib/api.js'
-import { STEPS, checkSummary, timeAgo } from '../lib/workspaces.js'
+import {
+  addWorkspace, checkWorkspace, fetchHistory, fetchPastCheck, fetchRepos, fetchWorkspace, fetchWorkspaces, openPull,
+  removeWorkspace, signOut,
+} from '../lib/api.js'
+import { STEPS, checkSummary, pullBlocked, timeAgo } from '../lib/workspaces.js'
 import { DiffBlock, Pill, Wordmark } from './ui.jsx'
 import ThemeToggle from './ThemeToggle.jsx'
 import ArchitectureMap, { BugTrail } from './ArchitectureMap.jsx'
@@ -22,7 +25,7 @@ function Notice({ tone = 'warn', children }) {
   )
 }
 
-function AddProject({ existing, onAdded, onCancel }) {
+function AddProject({ existing, isolated, onAdded, onCancel }) {
   const [repos, setRepos] = useState(null)
   const [query, setQuery] = useState('')
   const [picked, setPicked] = useState('')
@@ -106,7 +109,8 @@ function AddProject({ existing, onAdded, onCancel }) {
       <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-panel2/60 p-4 text-[13px] leading-relaxed">
         <input type="checkbox" checked={trusted} onChange={(e) => setTrusted(e.target.checked)} className="mt-1 accent-teal" />
         <span>
-          I trust this project. Antibody will install and run its code on this PC, and send its Python files to the
+          {isolated ? 'I may use this project here.' : 'I trust this project.'} Antibody will install and run its code{' '}
+          {isolated ? 'in a separate container without internet access' : 'on this PC'}, and send its Python files to the
           Fireworks AI service for review.
         </span>
       </label>
@@ -144,7 +148,106 @@ function Progress({ job }) {
   )
 }
 
-function Finding({ f, map }) {
+function PullRequest({ ws, f, onPull }) {
+  const [step, setStep] = useState('') // '' | 'ask' | 'sending'
+  const [error, setError] = useState('')
+  if (f.pr) {
+    return (
+      <a href={f.pr.url} target="_blank" rel="noreferrer" className={quietButton}>
+        View pull request {f.pr.number}
+      </a>
+    )
+  }
+  const blocked = pullBlocked(ws, f)
+  if (blocked) return <span className="text-xs text-mute">{blocked}</span>
+  const send = async () => {
+    setStep('sending')
+    setError('')
+    try {
+      await onPull(f.id)
+    } catch (e) {
+      setError(e.message)
+    }
+    setStep('')
+  }
+  return (
+    <>
+      {step === 'ask' ? (
+        <>
+          <span className="text-xs text-mute">
+            This adds a branch and a pull request to {ws.repo}, under your name. {ws.branch} stays as it is.
+          </span>
+          <button onClick={send} className="rounded-xl bg-teal px-3.5 py-2 text-xs font-bold text-ground">
+            Open it
+          </button>
+          <button onClick={() => setStep('')} className={quietButton}>
+            Cancel
+          </button>
+        </>
+      ) : (
+        <button onClick={() => setStep('ask')} disabled={step === 'sending'} className={quietButton}>
+          {step === 'sending' ? 'Opening…' : 'Open pull request'}
+        </button>
+      )}
+      {error && (
+        <div className="w-full">
+          <Notice tone="coral">{error}</Notice>
+        </div>
+      )}
+    </>
+  )
+}
+
+function History({ ws, shown, onShow }) {
+  const [checks, setChecks] = useState(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    fetchHistory(ws.id).then(setChecks).catch((e) => setError(e.message))
+  }, [ws.id, ws.result])
+  if (error) return <div className="mt-5"><Notice tone="coral">{error}</Notice></div>
+  if (!checks?.length) return null
+  const open = async (c) => {
+    setError('')
+    try {
+      onShow(c.id === ws.result?.id ? null : await fetchPastCheck(ws.id, c.id))
+    } catch (e) {
+      setError(e.message)
+    }
+  }
+  return (
+    <details className="glass mt-5 rounded-2xl p-5" open={!!shown}>
+      <summary className="cursor-pointer text-sm font-bold">Past checks ({checks.length})</summary>
+      <ol className="mt-3 flex max-h-72 flex-col gap-1.5 overflow-y-auto pr-1" data-lenis-prevent>
+        {checks.map((c) => {
+          const active = c.id === (shown?.id || ws.result?.id)
+          const prs = c.findings.filter((f) => f.pr).length
+          return (
+            <li key={c.id}>
+              <button
+                onClick={() => open(c)}
+                aria-current={active || undefined}
+                className={`w-full rounded-xl border px-4 py-3 text-left transition ${
+                  active ? 'border-teal/60 bg-teal/8' : 'border-line bg-panel/70 hover:bg-panel2'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <span className="font-bold">{checkSummary(c).title}</span>
+                  <span className="text-xs text-mute">{timeAgo(c.checked_at)}</span>
+                </div>
+                <div className="mt-1 break-words text-xs text-mute">
+                  <span className="font-mono text-teal">{c.head.slice(0, 7)}</span> {c.commits[0]?.subject}
+                  {prs > 0 && ` · ${prs} pull request${prs === 1 ? '' : 's'} opened`}
+                </div>
+              </button>
+            </li>
+          )
+        })}
+      </ol>
+    </details>
+  )
+}
+
+function Finding({ f, map, ws, onPull }) {
   const [copied, setCopied] = useState(false)
   const copy = async () => {
     try {
@@ -177,9 +280,16 @@ function Finding({ f, map }) {
       </div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
         <span className="text-xs text-mute">{f.proof}</span>
-        <button onClick={copy} className={quietButton}>
-          {copied ? 'Copied' : 'Copy fix'}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button onClick={copy} className={quietButton}>
+            {copied ? 'Copied' : 'Copy fix'}
+          </button>
+          {onPull ? (
+            <PullRequest ws={ws} f={f} onPull={onPull} />
+          ) : (
+            f.pr && <PullRequest ws={ws} f={f} />
+          )}
+        </div>
       </div>
       {f.test && (
         <details className="mt-3 text-xs text-mute">
@@ -191,7 +301,7 @@ function Finding({ f, map }) {
   )
 }
 
-function Result({ r }) {
+function Result({ r, ws, onPull }) {
   const sum = checkSummary(r)
   return (
     <div className="mt-5 flex flex-col gap-4">
@@ -261,13 +371,14 @@ function Result({ r }) {
         </details>
       )}
       {r.findings.map((f) => (
-        <Finding key={`${f.path}:${f.line}:${f.title}`} f={f} map={r.map} />
+        <Finding key={`${f.path}:${f.line}:${f.title}`} f={f} map={r.map} ws={ws} onPull={onPull} />
       ))}
     </div>
   )
 }
 
-function Project({ ws, hasKey, onCheck, onRemove }) {
+function Project({ ws, hasKey, onCheck, onRemove, onPull }) {
+  const [past, setPast] = useState(null)
   const [confirm, setConfirm] = useState(false)
   const busy = !!ws.job
   return (
@@ -280,7 +391,7 @@ function Project({ ws, hasKey, onCheck, onRemove }) {
             {ws.branch} branch · {ws.result ? `last checked ${timeAgo(ws.result.checked_at)}` : 'not checked yet'}
           </p>
         </div>
-        <button data-tour="check" onClick={() => onCheck(false)} disabled={busy} className={mainButton}>
+        <button data-tour="check" onClick={() => { setPast(null); onCheck(false) }} disabled={busy} className={mainButton}>
           {busy ? 'Checking…' : ws.last_checked ? 'Check new work' : 'Check this project'}
         </button>
       </div>
@@ -303,17 +414,27 @@ function Project({ ws, hasKey, onCheck, onRemove }) {
           <ArchitectureMap map={ws.job.map} bugs={ws.job.suspects || NONE} changed={ws.job.new_only ? ws.job.reviewing : NONE} testing />
         </div>
       )}
-      {!busy && ws.result && <Result r={ws.result} />}
+      {!busy && <History ws={ws} shown={past} onShow={setPast} />}
+      {!busy && past && (
+        <div className="mt-5 flex flex-wrap items-center gap-3 text-sm">
+          <span>You are looking at a check from {timeAgo(past.checked_at)}.</span>
+          <button onClick={() => setPast(null)} className={quietButton}>
+            Back to the latest
+          </button>
+        </div>
+      )}
+      {!busy && past && <Result key={past.id} r={past} ws={ws} />}
+      {!busy && !past && ws.result && <Result r={ws.result} ws={ws} onPull={onPull} />}
       {!busy && !ws.result && !ws.error && (
         <div className="glass mt-5 rounded-2xl p-6 text-sm leading-relaxed text-mute">
           The first check reviews the whole project, newest files first. After that, each check only looks at commits
-          added since the last one. Antibody works on its own copy and never pushes to GitHub.
+          added since the last one. Antibody works on its own copy and only sends something to GitHub when you open a pull request.
         </div>
       )}
       {!busy && (
         <div className="mt-6 flex flex-wrap items-center gap-3">
           {ws.last_checked && (
-            <button onClick={() => onCheck(true)} className={quietButton}>
+            <button onClick={() => { setPast(null); onCheck(true) }} className={quietButton}>
               Check the same commits again
             </button>
           )}
@@ -341,6 +462,7 @@ function Project({ ws, hasKey, onCheck, onRemove }) {
 export default function Workspaces({ onHome }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
+  const [signedOut, setSignedOut] = useState(false)
   const [selected, setSelected] = useState(null)
   const [adding, setAdding] = useState(false)
 
@@ -351,7 +473,7 @@ export default function Workspaces({ onHome }) {
         setData(d)
         setSelected((s) => s || d.workspaces[0]?.id || null)
       })
-      .catch((e) => setError(e.message))
+      .catch((e) => (e.status === 401 ? setSignedOut(true) : setError(e.message)))
   }, [])
   useEffect(load, [load])
 
@@ -369,7 +491,10 @@ export default function Workspaces({ onHome }) {
   useEffect(() => {
     if (!running) return
     const t = setInterval(() => {
-      for (const id of running.split(',')) fetchWorkspace(id).then(put).catch(() => {})
+      for (const id of running.split(',')) 
+        fetchWorkspace(id)
+          .then(put)
+          .catch((e) => e.status === 401 && setSignedOut(true))
     }, 1000)
     return () => clearInterval(t)
   }, [running, put])
@@ -382,7 +507,8 @@ export default function Workspaces({ onHome }) {
     try {
       await fn()
     } catch (e) {
-      setError(e.message)
+      if (e.status === 401) setSignedOut(true)
+      else setError(e.message)
     }
   }
 
@@ -396,11 +522,38 @@ export default function Workspaces({ onHome }) {
           </button>
           <div className="flex min-w-0 items-center gap-3">
             {data && <span className="truncate text-xs text-mute">{data.login} on GitHub</span>}
+            {data?.hosted && !signedOut && (
+              <button
+                onClick={() =>
+                  signOut().then(() => {
+                    setData(null)
+                    setSignedOut(true)
+                  })
+                }
+                className={quietButton}
+              >
+                Sign out
+              </button>
+            )}
             <ThemeToggle />
           </div>
         </div>
       </header>
 
+      {signedOut ? (
+        <main className="relative mx-auto max-w-lg px-4 py-20 sm:px-6">
+          <div className="glass rounded-2xl p-8">
+            <h1 className="font-display text-2xl font-bold">Sign in to your workspaces</h1>
+            <p className="mt-3 text-sm leading-relaxed text-mute">
+              GitHub will ask you to give Antibody access to your repos, so it can read the projects you add and open the
+              pull requests you ask for. Only you can see your workspaces.
+            </p>
+            <a href="/auth/login" className={`${mainButton} mt-6 inline-block`}>
+              Sign in with GitHub
+            </a>
+          </div>
+        </main>
+      ) : (
       <main className="relative mx-auto grid max-w-7xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-12">
         <aside data-tour="spaces" className="flex flex-col gap-2 lg:col-span-3">
           <h2 className="px-1 text-sm font-bold">Your workspaces</h2>
@@ -444,6 +597,7 @@ export default function Workspaces({ onHome }) {
           {showAdd && (
             <AddProject
               existing={data.workspaces.map((w) => w.repo)}
+              isolated={data.isolated}
               onCancel={data.workspaces.length ? () => setAdding(false) : null}
               onAdded={(w) => {
                 put(w)
@@ -457,6 +611,7 @@ export default function Workspaces({ onHome }) {
               key={ws.id}
               ws={ws}
               hasKey={data.has_model_key}
+              onPull={async (finding) => put(await openPull(ws.id, finding))}
               onCheck={(again) => act(async () => put(await checkWorkspace(ws.id, again)))}
               onRemove={() =>
                 act(async () => {
@@ -470,6 +625,7 @@ export default function Workspaces({ onHome }) {
           )}
         </section>
       </main>
+      )}
     </div>
   )
 }

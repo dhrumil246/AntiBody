@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import CodeRows from './CodeRows.jsx'
-import { fetchPlantMenu, plantBug } from '../lib/api.js'
+import { fetchConfig, fetchPlantMenu, plantBug } from '../lib/api.js'
 import { shortPath, splitLines, tokenizeLine, TOKEN_CLASS } from '../lib/code.js'
 import { sfx } from '../lib/sound.js'
 import { Wordmark } from './ui.jsx'
@@ -55,8 +55,14 @@ export default function PlantBug({ onHome, onPlanted, onRandom, initialFeature =
   const [choice, setChoice] = useState(null) // site id | 'custom'
   const [custom, setCustom] = useState('')
   const [sending, setSending] = useState(false)
+  const [canType, setCanType] = useState(false)
   const [error, setError] = useState(null)
   const scroller = useRef(null)
+
+  // On a hosted Antibody a typed line would run on the server, so it is not offered there.
+  useEffect(() => {
+    fetchConfig().then((c) => setCanType(!c.hosted)).catch(() => {})
+  }, [])
 
   useEffect(() => {
     let cancel = false
@@ -133,7 +139,7 @@ export default function PlantBug({ onHome, onPlanted, onRandom, initialFeature =
     const text = splitLines(menu.files[path])[n - 1] ?? ''
     setCustom(text)
     const opts = menu.sites.filter((s) => s.path === path && s.line === n)
-    setChoice(siteId || opts[0]?.id || 'custom')
+    setChoice(siteId || opts[0]?.id || (canType ? 'custom' : null))
   }
 
   const options = line ? menu?.sites.filter((s) => s.path === file && s.line === line) || [] : []
@@ -315,7 +321,8 @@ export default function PlantBug({ onHome, onPlanted, onRandom, initialFeature =
                       </span>
                     </label>
                   ))}
-                  <label
+                  {!canType && !options.length && <p className="text-sm text-mute">There is no ready-made bug for this line. Pick a marked line.</p>}
+                  {canType && <label
                     className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-2.5 text-sm transition ${
                       choice === 'custom' ? 'border-warn/70 bg-warn/8' : 'border-line hover:bg-panel2/60'
                     }`}
@@ -328,7 +335,7 @@ export default function PlantBug({ onHome, onPlanted, onRandom, initialFeature =
                       onChange={() => setChoice('custom')}
                     />
                     <span className="font-bold text-ink">Write it yourself</span>
-                  </label>
+                  </label>}
                   {choice === 'custom' && (
                     <textarea
                       value={custom}
@@ -356,7 +363,7 @@ export default function PlantBug({ onHome, onPlanted, onRandom, initialFeature =
 
                 <button
                   onClick={submit}
-                  disabled={sending || (choice === 'custom' && custom === original)}
+                  disabled={sending || !choice || (choice === 'custom' && custom === original)}
                   className="rounded-2xl bg-coral px-5 py-3.5 font-display text-lg font-bold text-on-coral transition hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {sending ? 'Checking live traffic can see it…' : 'Deploy it and watch it heal'}

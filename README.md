@@ -78,7 +78,7 @@ Requires Python 3.12 and [uv](https://docs.astral.sh/uv/). Works on macOS, Linux
 ```bash
 uv venv -p 3.12
 uv pip install -e '.[dev]'
-cp .env.example .env   # fill FIREWORKS_API_KEY, ANTIBODY_FAST_MODEL=nexus, ANTIBODY_SLOW_MODEL=firerouter
+cp .env.example .env   # then fill in FIREWORKS_API_KEY
 python -m antibody up
 ```
 

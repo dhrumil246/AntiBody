@@ -1,11 +1,12 @@
 """Workspaces: check a GitHub project's new commits, and propose fixes that were tested first.
 
-Uses the GitHub account already signed in to the `gh` CLI. Each workspace keeps its own clone
-under runs/workspaces/<login>/ (gitignored) and nothing is ever pushed. Checking a project runs
-its code on this machine without a sandbox, so a project must be marked as trusted to be added.
+Each account has its own workspaces and clones under runs/workspaces/ (gitignored). Nothing is
+pushed until the user asks for a pull request. Checking a project runs its code: on this machine
+in local use, so it must be marked as trusted, and in a locked-down container when hosted.
 """
 import ast
 import asyncio
+import copy
 import hashlib
 import json
 import os
@@ -21,8 +22,11 @@ from pathlib import Path, PurePosixPath
 
 from antibody import llm as llm_mod
 from antibody.edits import EditError, apply_edits
+from antibody.github import GitHub, WorkspaceError
+from antibody.github import run as _exec
 from antibody.project_map import build_map
 from antibody.runner import ENV_ALLOWLIST
+from antibody.sandbox import Sandbox, safe_requirements
 from antibody.types import Edit
 
 ROOT = Path("runs/workspaces")
@@ -39,6 +43,11 @@ INSTALL_TIMEOUT = 600.0
 AGENT_TIMEOUT = 60.0
 MAX_GROUPS = 8  # distinct bugs tested per check
 MAX_TRIES = 3  # fixes tried per bug
+MAX_HISTORY = 30  # checks kept per workspace
+# Limits for a hosted Antibody, where strangers share one machine and one AI bill.
+HOSTED_WORKSPACES = 10
+HOSTED_CHECKS_PER_DAY = 20
+HOSTED_REPO_KB = 200_000
 
 FOCUS = [
     "Compare the new code with what its names, callers and comments say it should do.",
@@ -52,55 +61,10 @@ FOCUS = [
 ]
 
 
-class WorkspaceError(Exception):
-    """A problem to show to the user as it is."""
-
-
 def _safe_env() -> dict:
     """This process's environment without anything that looks like a secret."""
     return {k: v for k, v in os.environ.items()
             if not re.search(r"KEY|TOKEN|SECRET|PASSWORD", k, re.IGNORECASE)}
-
-
-async def _exec(*args: str, cwd: Path | None = None, env: dict | None = None,
-                timeout: float = 120.0) -> tuple[int, str, str]:
-    try:
-        proc = await asyncio.create_subprocess_exec(
-            *args, cwd=str(cwd) if cwd else None, env=env, stdin=asyncio.subprocess.DEVNULL,
-            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
-    except FileNotFoundError:
-        raise WorkspaceError(f"{args[0]} is not installed on this PC") from None
-    try:
-        out, err = await asyncio.wait_for(proc.communicate(), timeout=timeout)
-    except asyncio.TimeoutError:
-        raise WorkspaceError(f"{Path(args[0]).stem} took too long and was stopped") from None
-    finally:
-        if proc.returncode is None:
-            proc.kill()
-            await proc.wait()
-    return proc.returncode, out.decode("utf-8", "replace"), err.decode("utf-8", "replace")
-
-
-async def _gh(path: str):
-    code, out, err = await _exec("gh", "api", path, timeout=30.0)
-    if code != 0:
-        if "auth login" in err or "401" in err:
-            raise WorkspaceError("Not signed in to GitHub. Run: gh auth login")
-        if "404" in err:
-            raise WorkspaceError("GitHub can't find that repo, or your account can't open it")
-        raise WorkspaceError(f"GitHub request failed: {err.strip()[-200:]}")
-    return json.loads(out)
-
-
-async def _git(*args: str, cwd: Path | None = None, timeout: float = 120.0) -> str:
-    # Sign in through gh, and fail instead of opening a login window.
-    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}
-    code, out, err = await _exec(
-        "git", "-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential",
-        *args, cwd=cwd, env=env, timeout=timeout)
-    if code != 0:
-        raise WorkspaceError(f"git {args[0]} failed: {err.strip()[-300:]}")
-    return out
 
 
 def _rmtree(path: Path) -> None:
@@ -241,10 +205,10 @@ def build_prompt(primary: dict[str, str], context: dict[str, str], diff: str, te
 # ---- running a project's tests
 
 
-def _read_junit(path: Path) -> dict[str, str]:
+def _read_junit(data: bytes) -> dict[str, str]:
     """test id -> pass | fail | error | skip"""
     out = {}
-    for case in ET.parse(path).getroot().iter("testcase"):
+    for case in ET.fromstring(data).iter("testcase"):
         kinds = {c.tag for c in case}
         state = ("fail" if "failure" in kinds else "error" if "error" in kinds
                  else "skip" if "skipped" in kinds else "pass")
@@ -283,7 +247,7 @@ async def run_pytest(python: Path, root: Path, extra_path: list[str],
     cases = None
     if not timed_out and report.exists():
         try:
-            cases = _read_junit(report)
+            cases = _read_junit(report.read_bytes())
         except ET.ParseError:
             pass
     return {"cases": cases, "output": output, "timed_out": timed_out}
@@ -339,30 +303,85 @@ def judge(before: str | None, after: str | None, base: dict | None, fixed: dict 
 # ---- workspaces
 
 
+def apply_exact(root: Path, edits: list[Edit]) -> None:
+    """Apply edits for a commit: unlike apply_edits, this keeps the file's own line endings."""
+    for e in edits:
+        data = (root / e.path).read_bytes().decode("utf-8")
+        old, new = e.old.replace("\r\n", "\n"), e.new.replace("\r\n", "\n")
+        if "\r\n" in data:
+            old, new = old.replace("\n", "\r\n"), new.replace("\n", "\r\n")
+        if data.count(old) != 1:
+            raise WorkspaceError("The code changed since this check. Check new work first")
+        (root / e.path).write_bytes(data.replace(old, new).encode("utf-8"))
+
+
+def _quiet(text: str) -> str:
+    """Text from an agent, unable to mention people or close issues on GitHub."""
+    return text.replace("@", "@\u200b").replace("#", "#\u200b").replace("<", "&lt;")
+
+
+def pull_request_text(finding: dict) -> tuple[str, str]:
+    title = " ".join(_quiet(finding["title"]).split())[:120]
+    parts = [_quiet(finding["why"]), f"**Where:** `{finding['path']}`, line {finding['line']}",
+             f"**How it was checked:** {finding['proof']}."]
+    if finding["test"].strip():
+        fence = "`" * max(3, 1 + max(map(len, re.findall("`+", finding["test"])), default=0))
+        parts.append("<details><summary>The test the agent wrote</summary>\n\n"
+                     f"{fence}python\n{finding['test'].strip()}\n{fence}\n\n</details>")
+    parts.append("Found by Antibody. Please review it before merging.")
+    return f"Fix: {title}", "\n\n".join(p for p in parts if p)
+
+
 class Workspaces:
-    def __init__(self, model: str, n: int, llm=llm_mod, root: Path = ROOT,
-                 example: str = ""):
+    """One account's workspaces. for_account() gives others the same settings and limits."""
+
+    def __init__(self, model: str, n: int, llm=llm_mod, root: Path = ROOT, example: str = "",
+                 github: GitHub | None = None, sandbox: Sandbox | None = None):
         self.model, self.n, self.llm, self.root = model, n, llm, Path(root)
         self.example = example  # a repo every account gets as a ready-made workspace
+        self.github = github or GitHub()
+        self.sandbox = sandbox
+        self.folder = ""  # set for a hosted account
         self.jobs: dict[str, dict] = {}  # workspace id -> progress of the running check
+        self.started: list[float] = []  # when this account started its recent checks
+        self.opening: set[tuple[str, str]] = set()  # pull requests being created
         self.tasks: set[asyncio.Task] = set()
-        self._login: tuple[str, float] | None = None
+        self.slots = asyncio.Semaphore(2)  # checks at once, shared by all accounts
+        self._accounts: dict[int, Workspaces] = {}
+
+    def for_account(self, github: GitHub, user_id: int) -> "Workspaces":
+        """The workspaces of a signed-in visitor, kept apart by GitHub's permanent account id."""
+        mine = self._accounts.get(user_id)
+        if mine is None:
+            mine = copy.copy(self)
+            mine.folder = f"github-{user_id}"
+            mine.jobs, mine.started, mine.opening = {}, [], set()
+            self._accounts[user_id] = mine
+        mine.github = github
+        return mine
 
     # GitHub, kept small so tests can replace it
     async def login(self) -> str:
-        if self._login is None or time.time() - self._login[1] > 300:
-            self._login = ((await _gh("user"))["login"], time.time())
-        return self._login[0]
+        return (await self.github.user())["login"]
+
+    async def _home(self) -> Path:
+        return self.root / (self.folder or await self.login())
 
     async def repos(self) -> list[dict]:
-        data = await _gh("user/repos?per_page=100&sort=pushed"
+        data = await self.github.api("user/repos?per_page=100&sort=pushed"
                          "&affiliation=owner,collaborator,organization_member")
         return [{"repo": r["full_name"], "private": r["private"], "language": r["language"],
                  "description": r["description"], "pushed_at": r["pushed_at"]} for r in data]
 
     async def repo_info(self, repo: str) -> dict:
-        r = await _gh(f"repos/{repo}")
-        return {"repo": r["full_name"], "branch": r["default_branch"], "private": r["private"]}
+        r = await self.github.api(f"repos/{repo}")
+        return {"repo": r["full_name"], "branch": r["default_branch"], "private": r["private"],
+                "can_push": bool((r.get("permissions") or {}).get("push")), "size_kb": r["size"]}
+
+    async def create_pull(self, repo: str, branch: str, base: str, title: str, body: str) -> dict:
+        r = await self.github.api(f"repos/{repo}/pulls", "POST", {
+            "title": title, "head": branch, "base": base, "body": body})
+        return {"url": r["html_url"], "number": r["number"]}
 
     def remote(self, repo: str) -> str:
         return f"https://github.com/{repo}.git"
@@ -375,7 +394,7 @@ class Workspaces:
         owner, sep, name = ws_id.partition("__")
         if not sep or not REPO_RE.match(f"{owner}/{name}") or name in (".", ".."):
             raise WorkspaceError("unknown workspace")
-        return self.root / await self.login() / ws_id
+        return await self._home() / ws_id
 
     async def get(self, ws_id: str) -> dict:
         try:
@@ -390,11 +409,12 @@ class Workspaces:
     def _save(self, d: Path, ws: dict) -> None:
         d.mkdir(parents=True, exist_ok=True)
         tmp = d / "workspace.json.tmp"
-        tmp.write_text(json.dumps({k: v for k, v in ws.items() if k not in ("job", "example")}, indent=1), "utf-8")
+        kept = {k: v for k, v in ws.items() if k not in ("job", "example")}
+        tmp.write_text(json.dumps(kept, indent=1), "utf-8")
         tmp.replace(d / "workspace.json")
 
     async def all(self) -> list[dict]:
-        base = self.root / await self.login()
+        base = await self._home()
         out = [await self.get(p.parent.name) for p in base.glob("*/workspace.json")]
         if self.example and not any(w["example"] for w in out):
             try:
@@ -413,6 +433,11 @@ class Workspaces:
         ws_id = info["repo"].replace("/", "__")
         d = await self._dir(ws_id)
         if not (d / "workspace.json").exists():
+            if self.folder:
+                if len(list((await self._home()).glob("*/workspace.json"))) > HOSTED_WORKSPACES:
+                    raise WorkspaceError(f"You can have {HOSTED_WORKSPACES} workspaces at a time")
+                if info.get("size_kb", 0) > HOSTED_REPO_KB:
+                    raise WorkspaceError("This repo is too large to check here")
             self._save(d, {"id": ws_id, **info, "created": time.time(), "last_checked": None,
                            "result": None, "error": None})
         return await self.get(ws_id)
@@ -422,13 +447,117 @@ class Workspaces:
             raise WorkspaceError("Wait for the check to finish first")
         if (await self.get(ws_id))["example"]:
             raise WorkspaceError("The example workspace can't be removed")
-        await asyncio.to_thread(_rmtree, await self._dir(ws_id))
+        d = await self._dir(ws_id)
+        if self.sandbox:
+            await self.sandbox.remove(self._volume(d))
+        await asyncio.to_thread(_rmtree, d)
+
+    # history
+    async def history(self, ws_id: str) -> list[dict]:
+        """Past checks, newest first, without their diagrams and code."""
+        await self.get(ws_id)
+        out = []
+        for p in sorted((await self._dir(ws_id) / "checks").glob("*.json"), reverse=True):
+            try:
+                r = json.loads(p.read_text("utf-8"))
+            except (OSError, ValueError):
+                continue
+            tests = r["tests"] and {k: r["tests"][k] for k in ("status", "passed", "failing")}
+            out.append({"id": p.stem, **{k: r[k] for k in ("checked_at", "head", "agents", "rejected")},
+                        "commits": r["commits"][:1], "tests": tests,
+                        "findings": [{k: f.get(k) for k in ("title", "status", "pr")}
+                                     for f in r["findings"]]})
+        return out
+
+    async def past_check(self, ws_id: str, check_id: str) -> dict:
+        if not re.fullmatch(r"\d{1,20}", check_id):
+            raise WorkspaceError("unknown check")
+        try:
+            return json.loads((await self._dir(ws_id) / "checks" / f"{check_id}.json").read_text("utf-8"))
+        except (OSError, ValueError):
+            raise WorkspaceError("unknown check") from None
+
+    def _remember(self, d: Path, result: dict) -> None:
+        folder = d / "checks"
+        folder.mkdir(parents=True, exist_ok=True)
+        result["id"] = f"{int(result['checked_at'] * 1000):013d}"
+        (folder / f"{result['id']}.json").write_text(json.dumps(result), "utf-8")
+        for old in sorted(folder.glob("*.json"))[:-MAX_HISTORY]:
+            old.unlink()
+
+    # pull requests
+    async def open_pull_request(self, ws_id: str, finding_id: str) -> dict:
+        """Push the fix to a new branch and open a pull request. Only ever called by a click."""
+        ws = await self.get(ws_id)
+        if ws["job"]:
+            raise WorkspaceError("Wait for the check to finish first")
+        result = ws["result"] or {}
+        finding = next((f for f in result.get("findings", [])
+                        if f.get("id") == finding_id and f.get("edits")), None)
+        if finding is None:
+            raise WorkspaceError("This fix is no longer part of the last check")
+        if finding.get("pr"):
+            return ws
+        if (ws_id, finding_id) in self.opening:
+            raise WorkspaceError("This pull request is already being created")
+        self.opening.add((ws_id, finding_id))
+        d = await self._dir(ws_id)
+        repo, tree = d / "repo", d / f"pr-{uuid.uuid4().hex[:8]}"
+        try:
+            info = await self.repo_info(ws["repo"])
+            if not info.get("can_push"):
+                raise WorkspaceError("Your GitHub account can't push to this repo")
+            tip = await self._pull(ws, repo)
+            if tip != result["head"]:
+                raise WorkspaceError("There are newer commits than this check. Check new work first")
+            slug = re.sub(r"[^a-z0-9]+", "-", finding["title"].lower()).strip("-")[:40].strip("-")
+            branch = f"antibody/{slug or 'fix'}-{finding_id}"
+            title, body = pull_request_text(finding)
+            user = await self._author()
+            await self.github.git("worktree", "add", "-q", "--detach", str(tree.resolve()), tip, cwd=repo)
+            await asyncio.to_thread(apply_exact, tree, [Edit(**e) for e in finding["edits"]])
+            await self.github.git(
+                "-c", f"user.name={user['login']}",
+                "-c", f"user.email={user['id']}+{user['login']}@users.noreply.github.com",
+                "-c", "commit.gpgsign=false", "-c", f"core.hooksPath={os.devnull}",
+                "commit", "-q", "-a", "-m", title, cwd=tree)
+            await self.github.git("push", "-q", self.remote(ws["repo"]), f"HEAD:refs/heads/{branch}",
+                                  cwd=tree)
+            try:
+                pr = await self.create_pull(ws["repo"], branch, ws["branch"], title, body)
+            except WorkspaceError:
+                try:  # leave no stray branch behind
+                    await self.github.git("push", "-q", self.remote(ws["repo"]),
+                                          f":refs/heads/{branch}", cwd=tree)
+                except WorkspaceError:
+                    pass
+                raise
+            finding["pr"] = pr
+            self._save(d, ws)
+            if (d / "checks" / f"{result.get('id')}.json").exists():
+                self._remember(d, result)
+            return await self.get(ws_id)
+        finally:
+            self.opening.discard((ws_id, finding_id))
+            await asyncio.to_thread(_rmtree, tree)
+            if repo.exists():
+                await self.github.git("worktree", "prune", cwd=repo)
+
+    async def _author(self) -> dict:
+        return await self.github.user()
 
     # checking
     async def start(self, ws_id: str, again: bool = False) -> None:
         ws = await self.get(ws_id)
         if ws_id in self.jobs:
             raise WorkspaceError("This project is already being checked")
+        if any(o[0] == ws_id for o in self.opening):
+            raise WorkspaceError("Wait for the pull request to be created first")
+        if self.folder:
+            self.started[:] = [t for t in self.started if t > time.time() - 86400]
+            if len(self.started) >= HOSTED_CHECKS_PER_DAY:
+                raise WorkspaceError(f"You can run {HOSTED_CHECKS_PER_DAY} checks a day")
+            self.started.append(time.time())
         self.jobs[ws_id] = {"step": "pull", "detail": "", "started": time.time()}
         task = asyncio.create_task(self._job(ws_id, ws, again))
         self.tasks.add(task)
@@ -437,7 +566,14 @@ class Workspaces:
     async def _job(self, ws_id: str, ws: dict, again: bool) -> None:
         d = await self._dir(ws_id)
         try:
-            result = await self.check(ws, d, again)
+            if self.slots.locked():
+                self._step(ws, "pull", "waiting for other checks to finish")
+            async with self.slots:
+                # Fresh from GitHub: a repo can be renamed, or stop being open to this account.
+                ws.update(await self.repo_info(ws["repo"]))
+                result = await self.check(ws, d, again)
+            if result["head"] != (ws["result"] or {}).get("head") or again or not ws["last_checked"]:
+                self._remember(d, result)
             ws["result"], ws["error"] = result, None
             if result["complete"]:
                 ws["last_checked"] = result["head"]
@@ -466,13 +602,13 @@ class Workspaces:
             _rmtree(repo)
             repo.parent.mkdir(parents=True, exist_ok=True)
             # symlinks off: a link in the repo must not lead us to files outside it
-            await _git("clone", "-q", "--single-branch", "--branch", ws["branch"],
+            await self.github.git("clone", "-q", "--single-branch", "--branch", ws["branch"],
                        "-c", "core.symlinks=false", "-c", "core.autocrlf=false",
                        self.remote(ws["repo"]), str(repo.resolve()), timeout=600.0)
         else:
-            await _git("fetch", "-q", "origin", ws["branch"], cwd=repo, timeout=300.0)
-            await _git("reset", "-q", "--hard", "FETCH_HEAD", cwd=repo)
-        return (await _git("rev-parse", "HEAD", cwd=repo)).strip()
+            await self.github.git("fetch", "-q", "origin", ws["branch"], cwd=repo, timeout=300.0)
+            await self.github.git("reset", "-q", "--hard", "FETCH_HEAD", cwd=repo)
+        return (await self.github.git("rev-parse", "HEAD", cwd=repo)).strip()
 
     async def _setup(self, d: Path, repo: Path, files: list[str]) -> tuple[Path, list[str], str]:
         """Give the project its own Python environment. Returns (python, import paths, problem)."""
@@ -506,6 +642,10 @@ class Workspaces:
         if not reqs and not projects:
             wants = guess_packages([(repo / f).read_text("utf-8", "replace")
                                     for f in files if _reviewable(f)])
+        if self.sandbox:
+            lines = [ln for f in reqs for ln in (repo / f).read_text("utf-8", "replace").splitlines()]
+            packages, refused = safe_requirements(lines + wants[2 * len(reqs):])
+            return await self._setup_sandbox(d, packages, refused, paths)
         stamp = hashlib.sha256(b"\0".join([str(wants).encode()] + [
             (repo / f).read_bytes() for f in reqs + projects])).hexdigest()
         marker = venv / "antibody-stamp"
@@ -535,15 +675,46 @@ class Workspaces:
         marker.write_text(stamp)
         return python, paths, ""
 
+    def _volume(self, d: Path) -> str:
+        return f"antibody-{hashlib.sha256(str(d.resolve()).encode()).hexdigest()[:24]}"
+
+    async def _setup_sandbox(self, d: Path, packages: list[str], refused: list[str],
+                             paths: list[str]) -> tuple[Path, list[str], str]:
+        volume, marker = self._volume(d), d / "sandbox-stamp"
+        problem = f"not installed, for safety: {', '.join(refused)[:300]}" if refused else ""
+        stamp = json.dumps(sorted(packages))
+        if not (marker.exists() and marker.read_text("utf-8") == stamp
+                and await self.sandbox.has(volume)):
+            marker.unlink(missing_ok=True)
+            failed = await self.sandbox.install(volume, packages, INSTALL_TIMEOUT)
+            if failed:
+                return Path(volume), paths, failed
+            marker.write_text(stamp, "utf-8")
+        return Path(volume), paths, problem
+
+    async def _pytest(self, python: Path, root: Path, paths: list[str],
+                      target: str | None = None) -> dict:
+        if not self.sandbox:
+            return await run_pytest(python, root, paths, target)
+        report, output, timed_out = await self.sandbox.pytest(str(python), root, paths, target,
+                                                              TEST_TIMEOUT)
+        cases = None
+        if report and not timed_out:
+            try:
+                cases = _read_junit(report)
+            except ET.ParseError:
+                pass
+        return {"cases": cases, "output": output, "timed_out": timed_out}
+
     async def _changed(self, repo: Path, base: str | None, head: str, tracked: list[str]
                        ) -> tuple[list[str], str]:
         """Python files to review and their diff. Without a base: all, newest work first."""
         if base:
-            out = await _git("diff", "--name-only", "-z", "--diff-filter=d", base, head, cwd=repo)
+            out = await self.github.git("diff", "--name-only", "-z", "--diff-filter=d", base, head, cwd=repo)
             files = [f for f in out.split("\0") if f in tracked]
-            diff = await _git("diff", base, head, "--", *files, cwd=repo) if files else ""
+            diff = await self.github.git("diff", base, head, "--", *files, cwd=repo) if files else ""
             return files, diff[:SOURCE_BUDGET // 3]
-        recent = await _git("log", "-n", "200", "--name-only", "-z", "--format=", cwd=repo)
+        recent = await self.github.git("log", "-n", "200", "--name-only", "-z", "--format=", cwd=repo)
         order = {f: i for i, f in reversed(list(enumerate(
             x.strip("\n") for x in recent.split("\0"))))}
         return sorted(tracked, key=lambda f: (is_test_file(f), order.get(f, 10**6), f)), ""
@@ -552,6 +723,8 @@ class Workspaces:
         t0 = time.time()
         repo, work = d / "repo", d / "work"
         self._step(ws, "pull")
+        if self.sandbox:
+            await self.sandbox.ready()
         head = await self._pull(ws, repo)
         previous = ws.get("result") or {}
         base = ws["last_checked"]
@@ -559,7 +732,7 @@ class Workspaces:
             base = previous.get("base")  # look at the same commits once more
         if base:
             try:
-                await _git("cat-file", "-e", f"{base}^{{commit}}", cwd=repo)
+                await self.github.git("cat-file", "-e", f"{base}^{{commit}}", cwd=repo)
             except WorkspaceError:
                 base = None  # history was rewritten
         result = {"base": base, "head": head, "checked_at": t0, "commits": [], "files": [],
@@ -579,7 +752,7 @@ class Workspaces:
             result.update(message=message, seconds=round(time.time() - t0, 1))
             return result
 
-        all_files = [f for f in (await _git("ls-files", "-z", cwd=repo)).split("\0") if f]
+        all_files = [f for f in (await self.github.git("ls-files", "-z", cwd=repo)).split("\0") if f]
         tracked = [f for f in all_files if _reviewable(f)]
 
         def read(f: str) -> str | None:
@@ -597,7 +770,7 @@ class Workspaces:
             return {**(previous or result), "checked_at": t0, "complete": True,
                     "map": result["map"],
                     "message": "No new commits since the last check."}
-        log = await _git("log", "-n", "10", "--format=%h%x1f%s%x1f%an",
+        log = await self.github.git("log", "-n", "10", "--format=%h%x1f%s%x1f%an",
                          f"{base}..{head}" if base else head, cwd=repo)
         result["commits"] = [dict(zip(("sha", "subject", "author"), ln.split("\x1f")))
                              for ln in log.splitlines()]
@@ -626,12 +799,12 @@ class Workspaces:
         self._step(ws, "tests")
         await asyncio.to_thread(_rmtree, work)
 
-        async def copy(name: str) -> Path:
+        async def make_copy(name: str) -> Path:
             await asyncio.to_thread(shutil.copytree, repo, work / name,
                                     ignore=shutil.ignore_patterns(".git"))
             return work / name
 
-        run = await run_pytest(python, await copy("original"), paths)
+        run = await self._pytest(python, await make_copy("original"), paths)
         base_cases = run["cases"]
         result["tests"] = summarize_tests(run)
 
@@ -677,7 +850,7 @@ class Workspaces:
 
         async def try_fix(f: dict) -> dict:
             name = f"fix-{uuid.uuid4().hex[:8]}"
-            root = await copy(name)
+            root = await make_copy(name)
             try:
                 f["diff"] = apply_edits(root, f["edits"], allowed_prefix="")
                 for p in {e.path for e in f["edits"]}:
@@ -689,13 +862,13 @@ class Workspaces:
             before = after = None
             if f["test"].strip():
                 test_name = f"test_antibody_{name[4:]}.py"
-                original = await copy(f"{name}-before")
+                original = await make_copy(f"{name}-before")
                 for r in (original, root):
                     (r / test_name).write_text(f["test"], encoding="utf-8")
-                before = _single(await run_pytest(python, original, paths, test_name))
-                after = _single(await run_pytest(python, root, paths, test_name))
+                before = _single(await self._pytest(python, original, paths, test_name))
+                after = _single(await self._pytest(python, root, paths, test_name))
                 (root / test_name).unlink()
-            fixed = (await run_pytest(python, root, paths))["cases"] if base_cases else None
+            fixed = (await self._pytest(python, root, paths))["cases"] if base_cases else None
             status, proof = judge(before, after, base_cases, fixed)
             return {**f, "status": status, "proof": proof}
 
@@ -712,7 +885,8 @@ class Workspaces:
                         fallback = res
             if fallback is None:
                 return None
-            return {**{k: fallback[k] for k in ("title", "why", "severity", "path", "line", "diff",
+            return {"id": uuid.uuid4().hex[:8], "edits": [e.to_dict() for e in fallback["edits"]],
+                    **{k: fallback[k] for k in ("title", "why", "severity", "path", "line", "diff",
                                                 "test", "status", "proof")},
                     "votes": len({f["agent"] for f in group})}
 

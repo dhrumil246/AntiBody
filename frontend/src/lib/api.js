@@ -63,7 +63,11 @@ async function workspaceCall(path = '', method = 'GET', body) {
     body: body ? JSON.stringify(body) : undefined,
   })
   const data = r.status === 204 ? null : await r.json().catch(() => ({}))
-  if (!r.ok) throw new Error(typeof data?.detail === 'string' ? data.detail : 'Something went wrong. Try again.')
+  if (!r.ok) {
+    const e = new Error(typeof data?.detail === 'string' ? data.detail : 'Something went wrong. Try again.')
+    e.status = r.status
+    throw e
+  }
   return data
 }
 
@@ -72,6 +76,10 @@ export const fetchRepos = () => workspaceCall('/repos')
 export const fetchWorkspace = (id) => workspaceCall(`/${encodeURIComponent(id)}`)
 export const addWorkspace = (repo, trusted) => workspaceCall('', 'POST', { repo, trusted })
 export const checkWorkspace = (id, again) => workspaceCall(`/${encodeURIComponent(id)}/check`, 'POST', { again })
+export const openPull = (id, finding) => workspaceCall(`/${encodeURIComponent(id)}/pull`, 'POST', { finding })
+export const fetchHistory = (id) => workspaceCall(`/${encodeURIComponent(id)}/history`)
+export const fetchPastCheck = (id, check) => workspaceCall(`/${encodeURIComponent(id)}/history/${encodeURIComponent(check)}`)
+export const signOut = () => fetch('/auth/logout', { method: 'POST' })
 export const removeWorkspace = (id) => workspaceCall(`/${encodeURIComponent(id)}`, 'DELETE')
 
 // One shared SSE connection for the whole app. Every subscriber gets every

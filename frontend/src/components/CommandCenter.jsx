@@ -79,10 +79,10 @@ export default function CommandCenter({ incidents = [], onHome, onReplays, onPla
     if (busy) return
     setBusy(true)
     try {
-      const { status } = await pressBreak()
+      const { status, body } = await pressBreak()
       if (status !== 202 && status !== 409) {
         setBusy(false)
-        setEvents((prev) => [...prev, { t: 0, type: 'error', error: `Break returned HTTP ${status}` }])
+        setEvents((prev) => [...prev, { t: 0, type: 'error', error: body.error || `Break returned HTTP ${status}` }])
       }
     } catch (e) {
       setBusy(false)

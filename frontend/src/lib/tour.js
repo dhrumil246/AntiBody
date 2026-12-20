@@ -39,13 +39,13 @@ export const TOUR = [
     view: 'workspaces',
     target: 'check',
     title: 'Check new work',
-    text: 'After you push new code to GitHub, press this. Antibody reviews what changed, tests each fix on a copy, and shows you the ones that hold up.',
+    text: 'After you push new code to GitHub, press this. Antibody reviews what changed, tests each fix on a copy, and shows you the ones that hold up. You can then open a pull request for a fix with one click.',
   },
   {
     view: 'workspaces',
     target: 'add-project',
     title: 'Add your project',
-    text: 'Choose one of your GitHub repos to begin. Antibody works on its own copy and never pushes to GitHub from a workspace.',
+    text: 'Choose one of your GitHub repos to begin. Antibody works on its own copy and only sends something to GitHub when you ask for a pull request.',
   },
 ]
 

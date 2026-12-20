@@ -37,6 +37,13 @@ export function checkSummary(r) {
   return { title, tone, tests }
 }
 
+// Why a fix can't become a pull request, or '' when it can. Older results have no id.
+export function pullBlocked(ws, f) {
+  if (!f.id || !f.edits) return 'Check again to be able to open a pull request'
+  if (ws.can_push === false) return "Your GitHub account can't push to this repo"
+  return ''
+}
+
 export function timeAgo(seconds, now = Date.now() / 1000) {
   const min = Math.floor((now - seconds) / 60)
   if (min < 1) return 'just now'

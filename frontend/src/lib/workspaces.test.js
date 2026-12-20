@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { checkSummary, timeAgo } from './workspaces.js'
+import { checkSummary, pullBlocked, timeAgo } from './workspaces.js'
 
 const base = { findings: [], agents: { asked: 8, failed: 0 }, tests: { status: 'passed', passed: 4, failing: [] } }
 const title = (extra) => checkSummary({ ...base, ...extra }).title
@@ -10,6 +10,13 @@ it('never says the code is fine when nobody reviewed it', () => {
   expect(title({ agents: null })).toBe('Code not reviewed')
   expect(title({ agents: { asked: 8, failed: 8 } })).toBe('Review failed')
   expect(title({ tests: { status: 'failed', passed: 1, failing: ['a'] } })).toBe('Tests fail, no fix found')
+})
+
+it('offers a pull request only when one can be opened', () => {
+  const f = { id: 'a', edits: [] }
+  expect(pullBlocked({ can_push: true }, f)).toBe('')
+  expect(pullBlocked({ can_push: false }, f)).toMatch(/can't push/)
+  expect(pullBlocked({ can_push: true }, {})).toMatch(/Check again/)
 })
 
 it('keeps proven, tested and suggested fixes apart', () => {

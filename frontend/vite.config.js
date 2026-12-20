@@ -19,6 +19,7 @@ export default defineConfig({
       '/plant': 'http://127.0.0.1:8000',
       '/config': 'http://127.0.0.1:8000',
       '/workspaces': 'http://127.0.0.1:8000',
+      '/auth': 'http://127.0.0.1:8000',
     },
   },
   test: { environment: 'node' },

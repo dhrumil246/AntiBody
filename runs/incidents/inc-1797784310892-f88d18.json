@@ -1,0 +1,208 @@
+{
+  "incident": {
+    "id": "inc-1797784310892-f88d18",
+    "deploy_id": "gift_cards-a6d94544",
+    "detected_at": 1797784310.8926969,
+    "samples": [
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/products",
+        "body": null,
+        "status": 0,
+        "response": "",
+        "invariant": "status",
+        "ok": false,
+        "detail": "no products",
+        "seed": 23230182
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/products",
+        "body": null,
+        "status": 0,
+        "response": "",
+        "invariant": "status",
+        "ok": false,
+        "detail": "no products",
+        "seed": 1210380355
+      },
+      {
+        "journey": "checkout",
+        "method": "GET",
+        "path": "/products",
+        "body": null,
+        "status": 0,
+        "response": "",
+        "invariant": "status",
+        "ok": false,
+        "detail": "no products",
+        "seed": 476189583
+      }
+    ],
+    "log_tail": "Traceback (most recent call last):\n  File \"<frozen runpy>\", line 198, in _run_module_as_main\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\uvicorn\\__main__.py\", line 4, in <module>\n    uvicorn.main()\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\click\\core.py\", line 1653, in __call__\n    return self.main(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\click\\core.py\", line 1560, in main\n    rv = self.invoke(ctx)\n         ^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\click\\core.py\", line 1414, in invoke\n    return ctx.invoke(self.callback, **ctx.params)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\click\\core.py\", line 911, in invoke\n    return callback(*args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\uvicorn\\main.py\", line 476, in main\n    run(\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\uvicorn\\main.py\", line 654, in run\n    config.load_app()\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\uvicorn\\config.py\", line 437, in load_app\n    return import_from_string(self.app)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\uvicorn\\importer.py\", line 19, in import_from_string\n    module = importlib.import_module(module_str)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\heet1\\AppData\\Local\\Programs\\Python\\Python312\\Lib\\importlib\\__init__.py\", line 90, in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"<frozen importlib._bootstrap>\", line 1387, in _gcd_import\n  File \"<frozen importlib._bootstrap>\", line 1360, in _find_and_load\n  File \"<frozen importlib._bootstrap>\", line 1331, in _find_and_load_unlocked\n  File \"<frozen importlib._bootstrap>\", line 935, in _load_unlocked\n  File \"<frozen importlib._bootstrap_external>\", line 999, in exec_module\n  File \"<frozen importlib._bootstrap>\", line 488, in _call_with_frames_removed\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\runs\\tmp\\versions\\inject-gift_cards-a6d94544-0\\shop\\app.py\", line 18, in <module>\n    db.init(db_path())\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\runs\\tmp\\versions\\inject-gift_cards-a6d94544-0\\shop\\db.py\", line 54, in init\n    conn = connect(path)\n           ^^^^^^^^^^^^^\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\runs\\tmp\\versions\\inject-gift_cards-a6d94544-0\\shop\\db.py\", line 48, in connect\n    conn = sqlite3.connect(path)\n           ^^^^^^^^^^^^^^^^^^^^^\nTypeError: expected str, bytes or os.PathLike object, not NoneType"
+  },
+  "deploy": {
+    "id": "gift_cards-a6d94544",
+    "feature": "gift_cards",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "    # @anchor:cart_total\n    tax_cents = pricing.tax(sub - disc)\n    tot = pricing.total(sub, disc, tax_cents)\n",
+        "new": "    # @anchor:cart_total\n    gift_cents = min(_GIFT_APPLIED.get(cart_id, 0), sub - disc)\n    tax_cents = pricing.tax(sub - disc - gift_cents)\n    tot = max(0, pricing.total(sub, disc, tax_cents) - gift_cents)\n"
+      },
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_GIFT_APPLIED: dict[int, int] = {}\nGIFT_CODES = {\"GIFT10\": 1000, \"GIFT50\": 5000}\n\n\n@app.post(\"/cart/{cart_id}/gift-card\")\ndef apply_gift_card(cart_id: int, body: dict):\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)\n    code = body.get(\"code\")\n    if code not in GIFT_CODES:\n        conn.close()\n        raise HTTPException(status_code=404, detail=\"unknown gift card\")\n    _GIFT_APPLIED[cart_id] = GIFT_CODES[code]\n    view = cart_view(conn, cart_id)\n    conn.close()\n    return view\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/app.py",
+      "line": 15,
+      "operator": "return_none",
+      "before": "    return path\n",
+      "after": "    return None\n",
+      "edit": {
+        "path": "shop/app.py",
+        "old": "    return path\n",
+        "new": "    return None\n"
+      },
+      "planted": false
+    },
+    "version_dir": "runs\\tmp\\versions\\inject-gift_cards-a6d94544-0"
+  },
+  "winner": {
+    "agent": "agent-3",
+    "model": "nexus",
+    "edits": [
+      {
+        "path": "shop/app.py",
+        "old": "    Path(path).parent.mkdir(parents=True, exist_ok=True)\n    return None",
+        "new": "    Path(path).parent.mkdir(parents=True, exist_ok=True)\n    return path"
+      }
+    ],
+    "started": 1797784311.0675807,
+    "finished": 1797784312.9336355,
+    "tokens": 68,
+    "error": null
+  },
+  "candidates": [
+    {
+      "agent": "agent-3",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    Path(path).parent.mkdir(parents=True, exist_ok=True)\n    return None",
+          "new": "    Path(path).parent.mkdir(parents=True, exist_ok=True)\n    return path"
+        }
+      ],
+      "started": 1797784311.0675807,
+      "finished": 1797784312.9336355,
+      "tokens": 68,
+      "error": null
+    },
+    {
+      "agent": "agent-6",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    Path(path).parent.mkdir(parents=True, exist_ok=True)\n    return None",
+          "new": "    Path(path).parent.mkdir(parents=True, exist_ok=True)\n    return path"
+        }
+      ],
+      "started": 1797784311.0706186,
+      "finished": 1797784313.0938482,
+      "tokens": 68,
+      "error": null
+    },
+    {
+      "agent": "agent-4",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    Path(path).parent.mkdir(parents=True, exist_ok=True)\n    return None",
+          "new": "    Path(path).parent.mkdir(parents=True, exist_ok=True)\n    return path"
+        }
+      ],
+      "started": 1797784311.068683,
+      "finished": 1797784313.0938482,
+      "tokens": 68,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-3",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": true,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {},
+      "passed": true,
+      "ms": 4053,
+      "details": {
+        "V2": "6 passed in 0.78s",
+        "V3": "12 samples replayed clean",
+        "V4": "3 passed in 0.54s",
+        "V5": "6 passed in 0.76s",
+        "V1": "edits applied \u00b7 app started"
+      }
+    }
+  ],
+  "timings": {
+    "inject": 2679,
+    "detect": 4768,
+    "first_candidate": 6809,
+    "verified": 10869,
+    "swapped": 10869
+  },
+  "failed_requests": 12,
+  "total_requests": 12,
+  "escalated": false,
+  "memory": [
+    {
+      "incident": "inc-1797531981052-05aa1d",
+      "feature": "gift_cards",
+      "operator": "return_none",
+      "path": "shop/app.py",
+      "line": "15",
+      "agent": "agent-6",
+      "old": "    Path(path).parent.mkdir(parents=True, exist_ok=True)\n    return None",
+      "new": "    Path(path).parent.mkdir(parents=True, exist_ok=True)\n    return path",
+      "kind": "exact"
+    },
+    {
+      "incident": "inc-1797531125158-923309",
+      "feature": "wishlist",
+      "operator": "delete_stmt",
+      "path": "shop/app.py",
+      "line": "9",
+      "agent": "agent-4",
+      "old": "pass\n\n\ndef db_path() -> str:",
+      "new": "DEFAULT_DB = str(Path(__file__).resolve().parent.parent / \"shop.db\")\n\n\ndef db_path() -> str:",
+      "kind": "similar"
+    },
+    {
+      "incident": "inc-1797531699970-bae0d1",
+      "feature": "wishlist",
+      "operator": "delete_stmt",
+      "path": "shop/app.py",
+      "line": "9",
+      "agent": "agent-7",
+      "old": "pass\n\n\ndef db_path() -> str:",
+      "new": "DEFAULT_DB = \"shop.db\"\n\n\ndef db_path() -> str:",
+      "kind": "similar"
+    }
+  ],
+  "models": [
+    "nexus"
+  ]
+}

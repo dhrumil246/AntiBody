@@ -1,0 +1,350 @@
+{
+  "incident": {
+    "id": "inc-1797782190231-f37da7",
+    "deploy_id": "gift_cards-3dd61be6",
+    "detected_at": 1797782190.2311475,
+    "samples": [
+      {
+        "journey": "bad_qty",
+        "method": "POST",
+        "path": "/cart/1316/items",
+        "body": {
+          "product_id": 8,
+          "qty": 17
+        },
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "status",
+        "ok": false,
+        "detail": "qty=17 must be rejected",
+        "seed": 1321610993
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/1318",
+        "body": null,
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "line_total",
+        "ok": false,
+        "detail": "line_cents == unit_cents * qty",
+        "seed": 1634113492
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/1318",
+        "body": null,
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "subtotal",
+        "ok": false,
+        "detail": "expected 17998",
+        "seed": 1634113492
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/1318",
+        "body": null,
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "discount",
+        "ok": false,
+        "detail": "expected 1799",
+        "seed": 1634113492
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/1318",
+        "body": null,
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "tax",
+        "ok": false,
+        "detail": "expected 1296",
+        "seed": 1634113492
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/1318",
+        "body": null,
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "total",
+        "ok": false,
+        "detail": "expected 17495",
+        "seed": 1634113492
+      }
+    ],
+    "log_tail": ""
+  },
+  "deploy": {
+    "id": "gift_cards-3dd61be6",
+    "feature": "gift_cards",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "    # @anchor:cart_total\n    tax_cents = pricing.tax(sub - disc)\n    tot = pricing.total(sub, disc, tax_cents)\n",
+        "new": "    # @anchor:cart_total\n    gift_cents = min(_GIFT_APPLIED.get(cart_id, 0), sub - disc)\n    tax_cents = pricing.tax(sub - disc - gift_cents)\n    tot = max(0, pricing.total(sub, disc, tax_cents) - gift_cents)\n"
+      },
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_GIFT_APPLIED: dict[int, int] = {}\nGIFT_CODES = {\"GIFT10\": 1000, \"GIFT50\": 5000}\n\n\n@app.post(\"/cart/{cart_id}/gift-card\")\ndef apply_gift_card(cart_id: int, body: dict):\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)\n    code = body.get(\"code\")\n    if code not in GIFT_CODES:\n        conn.close()\n        raise HTTPException(status_code=404, detail=\"unknown gift card\")\n    _GIFT_APPLIED[cart_id] = GIFT_CODES[code]\n    view = cart_view(conn, cart_id)\n    conn.close()\n    return view\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/app.py",
+      "line": 106,
+      "operator": "drop_none_check",
+      "before": "    if prod is None:\n",
+      "after": "    if prod is not None:\n",
+      "edit": {
+        "path": "shop/app.py",
+        "old": "    if prod is None:\n",
+        "new": "    if prod is not None:\n"
+      },
+      "planted": false
+    },
+    "version_dir": "runs\\tmp\\versions\\inject-gift_cards-3dd61be6-1"
+  },
+  "winner": null,
+  "candidates": [
+    {
+      "agent": "agent-1",
+      "model": "nexus",
+      "edits": [],
+      "started": 1797782190.2341475,
+      "finished": 1797782192.6571178,
+      "tokens": 0,
+      "error": "OpenAIError: Missing credentials. Please pass an `api_key`, `workload_identity`, `admin_api_key`, or set the `OPENAI_API_KEY` or `OPENAI_ADMIN_KEY` environment variable."
+    },
+    {
+      "agent": "agent-2",
+      "model": "nexus",
+      "edits": [],
+      "started": 1797782192.6581268,
+      "finished": 1797782192.6581268,
+      "tokens": 0,
+      "error": "OpenAIError: Missing credentials. Please pass an `api_key`, `workload_identity`, `admin_api_key`, or set the `OPENAI_API_KEY` or `OPENAI_ADMIN_KEY` environment variable."
+    },
+    {
+      "agent": "agent-3",
+      "model": "nexus",
+      "edits": [],
+      "started": 1797782192.6591163,
+      "finished": 1797782192.6591163,
+      "tokens": 0,
+      "error": "OpenAIError: Missing credentials. Please pass an `api_key`, `workload_identity`, `admin_api_key`, or set the `OPENAI_API_KEY` or `OPENAI_ADMIN_KEY` environment variable."
+    },
+    {
+      "agent": "agent-4",
+      "model": "nexus",
+      "edits": [],
+      "started": 1797782192.6591163,
+      "finished": 1797782192.6591163,
+      "tokens": 0,
+      "error": "OpenAIError: Missing credentials. Please pass an `api_key`, `workload_identity`, `admin_api_key`, or set the `OPENAI_API_KEY` or `OPENAI_ADMIN_KEY` environment variable."
+    },
+    {
+      "agent": "agent-5",
+      "model": "nexus",
+      "edits": [],
+      "started": 1797782192.660108,
+      "finished": 1797782192.660108,
+      "tokens": 0,
+      "error": "OpenAIError: Missing credentials. Please pass an `api_key`, `workload_identity`, `admin_api_key`, or set the `OPENAI_API_KEY` or `OPENAI_ADMIN_KEY` environment variable."
+    },
+    {
+      "agent": "agent-6",
+      "model": "nexus",
+      "edits": [],
+      "started": 1797782192.660108,
+      "finished": 1797782192.660108,
+      "tokens": 0,
+      "error": "OpenAIError: Missing credentials. Please pass an `api_key`, `workload_identity`, `admin_api_key`, or set the `OPENAI_API_KEY` or `OPENAI_ADMIN_KEY` environment variable."
+    },
+    {
+      "agent": "agent-7",
+      "model": "nexus",
+      "edits": [],
+      "started": 1797782192.6611164,
+      "finished": 1797782192.6611164,
+      "tokens": 0,
+      "error": "OpenAIError: Missing credentials. Please pass an `api_key`, `workload_identity`, `admin_api_key`, or set the `OPENAI_API_KEY` or `OPENAI_ADMIN_KEY` environment variable."
+    },
+    {
+      "agent": "agent-8",
+      "model": "nexus",
+      "edits": [],
+      "started": 1797782192.6621232,
+      "finished": 1797782192.6621232,
+      "tokens": 0,
+      "error": "OpenAIError: Missing credentials. Please pass an `api_key`, `workload_identity`, `admin_api_key`, or set the `OPENAI_API_KEY` or `OPENAI_ADMIN_KEY` environment variable."
+    },
+    {
+      "agent": "escalation",
+      "model": "auto",
+      "edits": [],
+      "started": 1797782192.6791198,
+      "finished": 1797782192.6791198,
+      "tokens": 0,
+      "error": "OpenAIError: Missing credentials. Please pass an `api_key`, `workload_identity`, `admin_api_key`, or set the `OPENAI_API_KEY` or `OPENAI_ADMIN_KEY` environment variable."
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-2",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "OpenAIError: Missing credentials. Please pass an `api_key`, `workload_identity`, `admin_api_key`, or set the `OPENAI_API_KEY` or `OPENAI_ADMIN_KEY` environment variable."
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-1",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "OpenAIError: Missing credentials. Please pass an `api_key`, `workload_identity`, `admin_api_key`, or set the `OPENAI_API_KEY` or `OPENAI_ADMIN_KEY` environment variable."
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-3",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "OpenAIError: Missing credentials. Please pass an `api_key`, `workload_identity`, `admin_api_key`, or set the `OPENAI_API_KEY` or `OPENAI_ADMIN_KEY` environment variable."
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-4",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "OpenAIError: Missing credentials. Please pass an `api_key`, `workload_identity`, `admin_api_key`, or set the `OPENAI_API_KEY` or `OPENAI_ADMIN_KEY` environment variable."
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-5",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "OpenAIError: Missing credentials. Please pass an `api_key`, `workload_identity`, `admin_api_key`, or set the `OPENAI_API_KEY` or `OPENAI_ADMIN_KEY` environment variable."
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-6",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "OpenAIError: Missing credentials. Please pass an `api_key`, `workload_identity`, `admin_api_key`, or set the `OPENAI_API_KEY` or `OPENAI_ADMIN_KEY` environment variable."
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-7",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "OpenAIError: Missing credentials. Please pass an `api_key`, `workload_identity`, `admin_api_key`, or set the `OPENAI_API_KEY` or `OPENAI_ADMIN_KEY` environment variable."
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "agent-8",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "OpenAIError: Missing credentials. Please pass an `api_key`, `workload_identity`, `admin_api_key`, or set the `OPENAI_API_KEY` or `OPENAI_ADMIN_KEY` environment variable."
+      },
+      "passed": false,
+      "ms": 0
+    },
+    {
+      "agent": "escalation",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "OpenAIError: Missing credentials. Please pass an `api_key`, `workload_identity`, `admin_api_key`, or set the `OPENAI_API_KEY` or `OPENAI_ADMIN_KEY` environment variable."
+      },
+      "passed": false,
+      "ms": 0
+    }
+  ],
+  "timings": {
+    "inject": 10047,
+    "detect": 10122,
+    "first_candidate": 12565,
+    "verified": 12570,
+    "swapped": 12570
+  },
+  "failed_requests": 0,
+  "total_requests": 12,
+  "escalated": true,
+  "models": [
+    "auto",
+    "nexus"
+  ]
+}

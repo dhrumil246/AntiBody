@@ -1,0 +1,256 @@
+{
+  "incident": {
+    "id": "inc-1797784634448-6a5395",
+    "deploy_id": "gift_cards-3eaff283",
+    "detected_at": 1797784634.4480252,
+    "samples": [
+      {
+        "journey": "checkout",
+        "method": "POST",
+        "path": "/cart/3/checkout",
+        "body": null,
+        "status": 500,
+        "response": "Internal Server Error",
+        "invariant": "order_total",
+        "ok": false,
+        "detail": "expected 9393",
+        "seed": 393477249
+      },
+      {
+        "journey": "checkout",
+        "method": "GET",
+        "path": "/products",
+        "body": null,
+        "status": 500,
+        "response": "Internal Server Error",
+        "invariant": "stock_decrement",
+        "ok": false,
+        "detail": "expected stock 47",
+        "seed": 393477249
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/5",
+        "body": null,
+        "status": 500,
+        "response": "Internal Server Error",
+        "invariant": "line_total",
+        "ok": false,
+        "detail": "line_cents == unit_cents * qty",
+        "seed": 191073790
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/5",
+        "body": null,
+        "status": 500,
+        "response": "Internal Server Error",
+        "invariant": "subtotal",
+        "ok": false,
+        "detail": "expected 49998",
+        "seed": 191073790
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/5",
+        "body": null,
+        "status": 500,
+        "response": "Internal Server Error",
+        "invariant": "discount",
+        "ok": false,
+        "detail": "expected 4999",
+        "seed": 191073790
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/5",
+        "body": null,
+        "status": 500,
+        "response": "Internal Server Error",
+        "invariant": "tax",
+        "ok": false,
+        "detail": "expected 3600",
+        "seed": 191073790
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/5",
+        "body": null,
+        "status": 500,
+        "response": "Internal Server Error",
+        "invariant": "total",
+        "ok": false,
+        "detail": "expected 48599",
+        "seed": 191073790
+      }
+    ],
+    "log_tail": "  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\fastapi\\telemetry\\_asgi.py\", line 164, in __call__\n    await self.app(scope, receive, send)\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\fastapi\\_body_limit.py\", line 80, in __call__\n    await self.app(scope, receive, send)\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\starlette\\middleware\\exceptions.py\", line 63, in __call__\n    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\starlette\\_exception_handler.py\", line 53, in wrapped_app\n    raise exc\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\starlette\\_exception_handler.py\", line 42, in wrapped_app\n    await app(scope, receive, sender)\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\fastapi\\middleware\\asyncexitstack.py\", line 18, in __call__\n    await self.app(scope, receive, send)\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\starlette\\routing.py\", line 697, in __call__\n    await self.middleware_stack(scope, receive, send)\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\fastapi\\routing.py\", line 2965, in app\n    await route.handle(scope, receive, send)\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\fastapi\\routing.py\", line 1381, in handle\n    await super().handle(scope, receive, send)\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\starlette\\routing.py\", line 303, in handle\n    await self.app(scope, receive, send)\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\fastapi\\routing.py\", line 179, in app\n    await wrap_app_handling_exceptions(app, request)(scope, receive, send)\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\starlette\\_exception_handler.py\", line 53, in wrapped_app\n    raise exc\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\starlette\\_exception_handler.py\", line 42, in wrapped_app\n    await app(scope, receive, sender)\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\fastapi\\routing.py\", line 165, in app\n    response = await f(request)\n               ^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\fastapi\\routing.py\", line 769, in app\n    raw_response = await run_endpoint_function(\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\fastapi\\routing.py\", line 390, in run_endpoint_function\n    return await run_in_threadpool(\n           ^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\starlette\\concurrency.py\", line 34, in run_in_threadpool\n    return await anyio.to_thread.run_sync(func)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\anyio\\to_thread.py\", line 65, in run_sync\n    return await get_async_backend().run_sync_in_worker_thread(\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\anyio\\_backends\\_asyncio.py\", line 2779, in run_sync_in_worker_thread\n    return await future\n           ^^^^^^^^^^^^\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\anyio\\_backends\\_asyncio.py\", line 1124, in run\n    result = context.run(func, *args)\n             ^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\fastapi\\telemetry\\_api.py\", line 251, in _run_sync_endpoint\n    return function(**arguments)\n           ^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\runs\\tmp\\versions\\inject-gift_cards-3eaff283-0\\shop\\app.py\", line 148, in checkout\n    view = cart_view(conn, cart_id)\n           ^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\runs\\tmp\\versions\\inject-gift_cards-3eaff283-0\\shop\\app.py\", line 45, in cart_view\n    sub = pricing.subtotal(lines)\n          ^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\runs\\tmp\\versions\\inject-gift_cards-3eaff283-0\\shop\\pricing.py\", line 6, in subtotal\n    return sum(line_cents(unit, qty) for unit, qty in lines)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: unsupported operand type(s) for +: 'int' and 'NoneType'"
+  },
+  "deploy": {
+    "id": "gift_cards-3eaff283",
+    "feature": "gift_cards",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "    # @anchor:cart_total\n    tax_cents = pricing.tax(sub - disc)\n    tot = pricing.total(sub, disc, tax_cents)\n",
+        "new": "    # @anchor:cart_total\n    gift_cents = min(_GIFT_APPLIED.get(cart_id, 0), sub - disc)\n    tax_cents = pricing.tax(sub - disc - gift_cents)\n    tot = max(0, pricing.total(sub, disc, tax_cents) - gift_cents)\n"
+      },
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_GIFT_APPLIED: dict[int, int] = {}\nGIFT_CODES = {\"GIFT10\": 1000, \"GIFT50\": 5000}\n\n\n@app.post(\"/cart/{cart_id}/gift-card\")\ndef apply_gift_card(cart_id: int, body: dict):\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)\n    code = body.get(\"code\")\n    if code not in GIFT_CODES:\n        conn.close()\n        raise HTTPException(status_code=404, detail=\"unknown gift card\")\n    _GIFT_APPLIED[cart_id] = GIFT_CODES[code]\n    view = cart_view(conn, cart_id)\n    conn.close()\n    return view\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/pricing.py",
+      "line": 2,
+      "operator": "return_none",
+      "before": "    return unit_cents * qty\n",
+      "after": "    return None\n",
+      "edit": {
+        "path": "shop/pricing.py",
+        "old": "    return unit_cents * qty\n",
+        "new": "    return None\n"
+      },
+      "planted": false
+    },
+    "version_dir": "runs\\tmp\\versions\\inject-gift_cards-3eaff283-0"
+  },
+  "winner": {
+    "agent": "agent-6",
+    "model": "firerouter",
+    "edits": [
+      {
+        "path": "shop/pricing.py",
+        "old": "def line_cents(unit_cents: int, qty: int) -> int:\n    return None",
+        "new": "def line_cents(unit_cents: int, qty: int) -> int:\n    return unit_cents * qty"
+      }
+    ],
+    "started": 1797784634.9094975,
+    "finished": 1797784636.6482697,
+    "tokens": 78,
+    "error": null
+  },
+  "candidates": [
+    {
+      "agent": "agent-6",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/pricing.py",
+          "old": "def line_cents(unit_cents: int, qty: int) -> int:\n    return None",
+          "new": "def line_cents(unit_cents: int, qty: int) -> int:\n    return unit_cents * qty"
+        }
+      ],
+      "started": 1797784634.9094975,
+      "finished": 1797784636.6482697,
+      "tokens": 78,
+      "error": null
+    },
+    {
+      "agent": "agent-5",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/pricing.py",
+          "old": "def line_cents(unit_cents: int, qty: int) -> int:\n    return None",
+          "new": "def line_cents(unit_cents: int, qty: int) -> int:\n    return unit_cents * qty"
+        }
+      ],
+      "started": 1797784634.9084897,
+      "finished": 1797784636.8941123,
+      "tokens": 78,
+      "error": null
+    },
+    {
+      "agent": "agent-3",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/pricing.py",
+          "old": "def line_cents(unit_cents: int, qty: int) -> int:\n    return None",
+          "new": "def line_cents(unit_cents: int, qty: int) -> int:\n    return unit_cents * qty"
+        }
+      ],
+      "started": 1797784634.9049833,
+      "finished": 1797784636.8951144,
+      "tokens": 78,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-6",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": true,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {},
+      "passed": true,
+      "ms": 4224,
+      "details": {
+        "V2": "6 passed in 0.67s",
+        "V3": "7 samples replayed clean",
+        "V4": "3 passed in 0.46s",
+        "V5": "6 passed in 0.62s",
+        "V1": "edits applied \u00b7 app started"
+      }
+    }
+  ],
+  "timings": {
+    "inject": 8791,
+    "detect": 9063,
+    "first_candidate": 11263,
+    "verified": 15496,
+    "swapped": 15496
+  },
+  "failed_requests": 25,
+  "total_requests": 107,
+  "escalated": false,
+  "memory": [
+    {
+      "incident": "inc-1797532136546-a36ec9",
+      "feature": "gift_cards",
+      "operator": "return_none",
+      "path": "shop/pricing.py",
+      "line": "2",
+      "agent": "agent-4",
+      "old": "def line_cents(unit_cents: int, qty: int) -> int:\n    return None",
+      "new": "def line_cents(unit_cents: int, qty: int) -> int:\n    return unit_cents * qty",
+      "kind": "exact"
+    },
+    {
+      "incident": "inc-1797531110269-8bf247",
+      "feature": "gift_cards",
+      "operator": "delete_stmt",
+      "path": "shop/app.py",
+      "line": "205",
+      "agent": "agent-6",
+      "old": "    pass\n    view = cart_view(conn, cart_id)",
+      "new": "    _GIFT_APPLIED[cart_id] = GIFT_CODES[code]\n    view = cart_view(conn, cart_id)",
+      "kind": "similar"
+    },
+    {
+      "incident": "inc-1797531119819-8b8378",
+      "feature": "gift_cards",
+      "operator": "drop_none_check",
+      "path": "shop/app.py",
+      "line": "106",
+      "agent": "agent-6",
+      "old": "    if prod is not None:\n        conn.close()\n        raise HTTPException(status_code=404, detail=\"product not found\")",
+      "new": "    if prod is None:\n        conn.close()\n        raise HTTPException(status_code=404, detail=\"product not found\")",
+      "kind": "similar"
+    }
+  ],
+  "models": [
+    "firerouter"
+  ]
+}

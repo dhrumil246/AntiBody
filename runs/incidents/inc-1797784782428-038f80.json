@@ -1,0 +1,179 @@
+{
+  "incident": {
+    "id": "inc-1797784782428-038f80",
+    "deploy_id": "reviews-212d4342",
+    "detected_at": 1797784782.4289856,
+    "samples": [
+      {
+        "journey": "checkout",
+        "method": "POST",
+        "path": "/cart/17/checkout",
+        "body": null,
+        "status": 200,
+        "response": "null",
+        "invariant": "order_total",
+        "ok": false,
+        "detail": "expected 72898",
+        "seed": 46697854
+      }
+    ],
+    "log_tail": ""
+  },
+  "deploy": {
+    "id": "reviews-212d4342",
+    "feature": "reviews",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_REVIEWS: dict[int, list[int]] = {}\n\n\ndef _review_summary(product_id: int) -> dict:\n    ratings = _REVIEWS.get(product_id, [])\n    count = len(ratings)\n    avg = round(sum(ratings) / count, 2) if count else 0.0\n    return {\"count\": count, \"avg\": avg}\n\n\n@app.post(\"/products/{product_id}/reviews\")\ndef add_review(product_id: int, body: dict):\n    rating = body.get(\"rating\")\n    conn = db.connect(db_path())\n    prod = conn.execute(\"SELECT id FROM products WHERE id = ?\", (product_id,)).fetchone()\n    conn.close()\n    if prod is None:\n        raise HTTPException(status_code=404, detail=\"product not found\")\n    if not isinstance(rating, int) or isinstance(rating, bool) or rating < 1 or rating > 5:\n        raise HTTPException(status_code=400, detail=\"rating must be 1..5\")\n    _REVIEWS.setdefault(product_id, []).append(rating)\n    return _review_summary(product_id)\n\n\n@app.get(\"/products/{product_id}/reviews\")\ndef get_reviews(product_id: int):\n    return _review_summary(product_id)\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/app.py",
+      "line": 173,
+      "operator": "return_none",
+      "before": "    return {\"order_id\": order_id, \"total_cents\": view[\"total_cents\"]}\n",
+      "after": "    return None\n",
+      "edit": {
+        "path": "shop/app.py",
+        "old": "    return {\"order_id\": order_id, \"total_cents\": view[\"total_cents\"]}\n",
+        "new": "    return None\n"
+      },
+      "planted": false
+    },
+    "version_dir": "runs\\tmp\\versions\\inject-reviews-212d4342-0"
+  },
+  "winner": {
+    "agent": "agent-8",
+    "model": "firerouter",
+    "edits": [
+      {
+        "path": "shop/app.py",
+        "old": "    conn.execute(\"COMMIT\")\n    conn.close()\n    return None",
+        "new": "    conn.execute(\"COMMIT\")\n    conn.close()\n    return {\"order_id\": order_id, \"total_cents\": view[\"total_cents\"]}"
+      }
+    ],
+    "started": 1797784782.8643966,
+    "finished": 1797784784.44197,
+    "tokens": 84,
+    "error": null
+  },
+  "candidates": [
+    {
+      "agent": "agent-8",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    conn.execute(\"COMMIT\")\n    conn.close()\n    return None",
+          "new": "    conn.execute(\"COMMIT\")\n    conn.close()\n    return {\"order_id\": order_id, \"total_cents\": view[\"total_cents\"]}"
+        }
+      ],
+      "started": 1797784782.8643966,
+      "finished": 1797784784.44197,
+      "tokens": 84,
+      "error": null
+    },
+    {
+      "agent": "agent-4",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    conn.execute(\"COMMIT\")\n    conn.close()\n    return None",
+          "new": "    conn.execute(\"COMMIT\")\n    conn.close()\n    return {\"order_id\": order_id, \"total_cents\": view[\"total_cents\"]}"
+        }
+      ],
+      "started": 1797784782.8577533,
+      "finished": 1797784784.716981,
+      "tokens": 84,
+      "error": null
+    },
+    {
+      "agent": "agent-1",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    conn.execute(\"COMMIT\")\n    conn.close()\n    return None",
+          "new": "    conn.execute(\"COMMIT\")\n    conn.close()\n    return {\"order_id\": order_id, \"total_cents\": view[\"total_cents\"]}"
+        }
+      ],
+      "started": 1797784782.8537948,
+      "finished": 1797784784.7179794,
+      "tokens": 84,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-8",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": true,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {},
+      "passed": true,
+      "ms": 5465,
+      "details": {
+        "V2": "6 passed in 1.27s",
+        "V3": "2 samples replayed clean",
+        "V4": "3 passed in 0.66s",
+        "V5": "6 passed in 1.26s",
+        "V1": "edits applied \u00b7 app started"
+      }
+    }
+  ],
+  "timings": {
+    "inject": 3449,
+    "detect": 5139,
+    "first_candidate": 7153,
+    "verified": 12632,
+    "swapped": 12632
+  },
+  "failed_requests": 0,
+  "total_requests": 559,
+  "escalated": false,
+  "memory": [
+    {
+      "incident": "inc-1797531884688-aa38b2",
+      "feature": "wishlist",
+      "operator": "sql_clause",
+      "path": "shop/app.py",
+      "line": "60",
+      "agent": "agent-3",
+      "old": "    if conn.execute(\"SELECT 1 FROM carts\", (cart_id,)).fetchone() is None:",
+      "new": "    if conn.execute(\"SELECT 1 FROM carts WHERE id = ?\", (cart_id,)).fetchone() is None:",
+      "kind": "similar"
+    },
+    {
+      "incident": "inc-1797531897602-15b340",
+      "feature": "reviews",
+      "operator": "delete_stmt",
+      "path": "shop/app.py",
+      "line": "198",
+      "agent": "agent-5",
+      "old": "    ratings = _REVIEWS.get(product_id, [])\n    count = len(ratings)\n    pass\n    return {\"count\": count, \"avg\": avg}",
+      "new": "    ratings = _REVIEWS.get(product_id, [])\n    count = len(ratings)\n    avg = sum(ratings) / count if count else 0\n    return {\"count\": count, \"avg\": avg}",
+      "kind": "similar"
+    },
+    {
+      "incident": "inc-1797531908090-b5240f",
+      "feature": "reviews",
+      "operator": "return_none",
+      "path": "shop/app.py",
+      "line": "85",
+      "agent": "agent-3",
+      "old": "    found.sort(key=lambda p: p[\"price_cents\"])\n    return None",
+      "new": "    found.sort(key=lambda p: p[\"price_cents\"])\n    return found",
+      "kind": "similar"
+    }
+  ],
+  "models": [
+    "firerouter"
+  ]
+}

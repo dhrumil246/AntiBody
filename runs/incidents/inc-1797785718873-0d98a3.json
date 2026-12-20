@@ -1,0 +1,187 @@
+{
+  "incident": {
+    "id": "inc-1797785718873-0d98a3",
+    "deploy_id": "gift_cards-11f775c5",
+    "detected_at": 1797785718.8730705,
+    "samples": [
+      {
+        "journey": "bad_qty",
+        "method": "POST",
+        "path": "/cart/12/items",
+        "body": {
+          "product_id": 11,
+          "qty": 0
+        },
+        "status": 200,
+        "response": "{\"detail\":\"invalid qty\"}",
+        "invariant": "status",
+        "ok": false,
+        "detail": "qty=0 must be rejected",
+        "seed": 1346451371
+      }
+    ],
+    "log_tail": ""
+  },
+  "deploy": {
+    "id": "gift_cards-11f775c5",
+    "feature": "gift_cards",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "    # @anchor:cart_total\n    tax_cents = pricing.tax(sub - disc)\n    tot = pricing.total(sub, disc, tax_cents)\n",
+        "new": "    # @anchor:cart_total\n    gift_cents = min(_GIFT_APPLIED.get(cart_id, 0), sub - disc)\n    tax_cents = pricing.tax(sub - disc - gift_cents)\n    tot = max(0, pricing.total(sub, disc, tax_cents) - gift_cents)\n"
+      },
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_GIFT_APPLIED: dict[int, int] = {}\nGIFT_CODES = {\"GIFT10\": 1000, \"GIFT50\": 5000}\n\n\n@app.post(\"/cart/{cart_id}/gift-card\")\ndef apply_gift_card(cart_id: int, body: dict):\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)\n    code = body.get(\"code\")\n    if code not in GIFT_CODES:\n        conn.close()\n        raise HTTPException(status_code=404, detail=\"unknown gift card\")\n    _GIFT_APPLIED[cart_id] = GIFT_CODES[code]\n    view = cart_view(conn, cart_id)\n    conn.close()\n    return view\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/app.py",
+      "line": 116,
+      "operator": "status_code",
+      "before": "        raise HTTPException(status_code=400, detail=\"invalid qty\")\n",
+      "after": "        raise HTTPException(status_code=200, detail=\"invalid qty\")\n",
+      "edit": {
+        "path": "shop/app.py",
+        "old": "        raise HTTPException(status_code=400, detail=\"invalid qty\")\n",
+        "new": "        raise HTTPException(status_code=200, detail=\"invalid qty\")\n"
+      },
+      "planted": false
+    },
+    "version_dir": "runs\\tmp\\versions\\inject-gift_cards-11f775c5-0"
+  },
+  "winner": {
+    "agent": "agent-2",
+    "model": "nexus",
+    "edits": [
+      {
+        "path": "shop/app.py",
+        "old": "        raise HTTPException(status_code=200, detail=\"invalid qty\")",
+        "new": "        raise HTTPException(status_code=400, detail=\"invalid qty\")"
+      }
+    ],
+    "started": 1797785719.8087814,
+    "finished": 1797785721.2772458,
+    "tokens": 58,
+    "error": null
+  },
+  "candidates": [
+    {
+      "agent": "agent-2",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "        raise HTTPException(status_code=200, detail=\"invalid qty\")",
+          "new": "        raise HTTPException(status_code=400, detail=\"invalid qty\")"
+        }
+      ],
+      "started": 1797785719.8087814,
+      "finished": 1797785721.2772458,
+      "tokens": 58,
+      "error": null
+    },
+    {
+      "agent": "agent-6",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "        raise HTTPException(status_code=200, detail=\"invalid qty\")",
+          "new": "        raise HTTPException(status_code=400, detail=\"invalid qty\")"
+        }
+      ],
+      "started": 1797785719.8177822,
+      "finished": 1797785722.1586423,
+      "tokens": 58,
+      "error": null
+    },
+    {
+      "agent": "agent-3",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "        raise HTTPException(status_code=200, detail=\"invalid qty\")",
+          "new": "        raise HTTPException(status_code=400, detail=\"invalid qty\")"
+        }
+      ],
+      "started": 1797785719.8107793,
+      "finished": 1797785722.160642,
+      "tokens": 52,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-2",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": true,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {},
+      "passed": true,
+      "ms": 9229,
+      "details": {
+        "V2": "6 passed in 1.40s",
+        "V3": "2 samples replayed clean",
+        "V4": "3 passed in 1.27s",
+        "V5": "6 passed in 1.40s",
+        "V1": "edits applied \u00b7 app started"
+      }
+    }
+  ],
+  "timings": {
+    "inject": 6106,
+    "detect": 7539,
+    "first_candidate": 9945,
+    "verified": 19187,
+    "swapped": 19187
+  },
+  "failed_requests": 3,
+  "total_requests": 427,
+  "escalated": false,
+  "memory": [
+    {
+      "incident": "inc-1797531125158-923309",
+      "feature": "wishlist",
+      "operator": "delete_stmt",
+      "path": "shop/app.py",
+      "line": "9",
+      "agent": "agent-4",
+      "old": "pass\n\n\ndef db_path() -> str:",
+      "new": "DEFAULT_DB = str(Path(__file__).resolve().parent.parent / \"shop.db\")\n\n\ndef db_path() -> str:",
+      "kind": "similar"
+    },
+    {
+      "incident": "inc-1797531699970-bae0d1",
+      "feature": "wishlist",
+      "operator": "delete_stmt",
+      "path": "shop/app.py",
+      "line": "9",
+      "agent": "agent-7",
+      "old": "pass\n\n\ndef db_path() -> str:",
+      "new": "DEFAULT_DB = \"shop.db\"\n\n\ndef db_path() -> str:",
+      "kind": "similar"
+    },
+    {
+      "incident": "inc-1797531868024-7b1c3c",
+      "feature": "wishlist",
+      "operator": "status_code",
+      "path": "shop/app.py",
+      "line": "115",
+      "agent": "agent-6",
+      "old": "        raise HTTPException(status_code=200, detail=\"invalid qty\")",
+      "new": "        raise HTTPException(status_code=400, detail=\"invalid qty\")",
+      "kind": "similar"
+    }
+  ],
+  "models": [
+    "nexus"
+  ]
+}

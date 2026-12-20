@@ -1,0 +1,179 @@
+{
+  "incident": {
+    "id": "inc-1797784570174-7f0be3",
+    "deploy_id": "reviews-a6cd6fad",
+    "detected_at": 1797784570.1744466,
+    "samples": [
+      {
+        "journey": "reviews",
+        "method": "GET",
+        "path": "/products/7/reviews",
+        "body": null,
+        "status": 500,
+        "response": "Internal Server Error",
+        "invariant": "review_avg",
+        "ok": false,
+        "detail": "expected count 2, avg 3.0",
+        "seed": 836736209
+      }
+    ],
+    "log_tail": "    raise exc\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\starlette\\middleware\\errors.py\", line 164, in __call__\n    await self.app(scope, receive, _send)\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\fastapi\\telemetry\\_asgi.py\", line 164, in __call__\n    await self.app(scope, receive, send)\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\fastapi\\_body_limit.py\", line 80, in __call__\n    await self.app(scope, receive, send)\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\starlette\\middleware\\exceptions.py\", line 63, in __call__\n    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\starlette\\_exception_handler.py\", line 53, in wrapped_app\n    raise exc\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\starlette\\_exception_handler.py\", line 42, in wrapped_app\n    await app(scope, receive, sender)\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\fastapi\\middleware\\asyncexitstack.py\", line 18, in __call__\n    await self.app(scope, receive, send)\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\starlette\\routing.py\", line 697, in __call__\n    await self.middleware_stack(scope, receive, send)\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\fastapi\\routing.py\", line 2965, in app\n    await route.handle(scope, receive, send)\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\fastapi\\routing.py\", line 1381, in handle\n    await super().handle(scope, receive, send)\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\starlette\\routing.py\", line 303, in handle\n    await self.app(scope, receive, send)\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\fastapi\\routing.py\", line 179, in app\n    await wrap_app_handling_exceptions(app, request)(scope, receive, send)\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\starlette\\_exception_handler.py\", line 53, in wrapped_app\n    raise exc\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\starlette\\_exception_handler.py\", line 42, in wrapped_app\n    await app(scope, receive, sender)\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\fastapi\\routing.py\", line 165, in app\n    response = await f(request)\n               ^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\fastapi\\routing.py\", line 769, in app\n    raw_response = await run_endpoint_function(\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\fastapi\\routing.py\", line 390, in run_endpoint_function\n    return await run_in_threadpool(\n           ^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\starlette\\concurrency.py\", line 34, in run_in_threadpool\n    return await anyio.to_thread.run_sync(func)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\anyio\\to_thread.py\", line 65, in run_sync\n    return await get_async_backend().run_sync_in_worker_thread(\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\anyio\\_backends\\_asyncio.py\", line 2779, in run_sync_in_worker_thread\n    return await future\n           ^^^^^^^^^^^^\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\anyio\\_backends\\_asyncio.py\", line 1124, in run\n    result = context.run(func, *args)\n             ^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\fastapi\\telemetry\\_api.py\", line 251, in _run_sync_endpoint\n    return function(**arguments)\n           ^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\runs\\tmp\\versions\\inject-reviews-a6cd6fad-1\\shop\\app.py\", line 218, in get_reviews\n    return _review_summary(product_id)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\runs\\tmp\\versions\\inject-reviews-a6cd6fad-1\\shop\\app.py\", line 199, in _review_summary\n    return {\"count\": count, \"avg\": avg}\n                                   ^^^\nNameError: name 'avg' is not defined"
+  },
+  "deploy": {
+    "id": "reviews-a6cd6fad",
+    "feature": "reviews",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_REVIEWS: dict[int, list[int]] = {}\n\n\ndef _review_summary(product_id: int) -> dict:\n    ratings = _REVIEWS.get(product_id, [])\n    count = len(ratings)\n    avg = round(sum(ratings) / count, 2) if count else 0.0\n    return {\"count\": count, \"avg\": avg}\n\n\n@app.post(\"/products/{product_id}/reviews\")\ndef add_review(product_id: int, body: dict):\n    rating = body.get(\"rating\")\n    conn = db.connect(db_path())\n    prod = conn.execute(\"SELECT id FROM products WHERE id = ?\", (product_id,)).fetchone()\n    conn.close()\n    if prod is None:\n        raise HTTPException(status_code=404, detail=\"product not found\")\n    if not isinstance(rating, int) or isinstance(rating, bool) or rating < 1 or rating > 5:\n        raise HTTPException(status_code=400, detail=\"rating must be 1..5\")\n    _REVIEWS.setdefault(product_id, []).append(rating)\n    return _review_summary(product_id)\n\n\n@app.get(\"/products/{product_id}/reviews\")\ndef get_reviews(product_id: int):\n    return _review_summary(product_id)\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/app.py",
+      "line": 198,
+      "operator": "delete_stmt",
+      "before": "    avg = round(sum(ratings) / count, 2) if count else 0.0\n",
+      "after": "    pass\n",
+      "edit": {
+        "path": "shop/app.py",
+        "old": "    avg = round(sum(ratings) / count, 2) if count else 0.0\n",
+        "new": "    pass\n"
+      },
+      "planted": false
+    },
+    "version_dir": "runs\\tmp\\versions\\inject-reviews-a6cd6fad-1"
+  },
+  "winner": {
+    "agent": "agent-5",
+    "model": "firerouter",
+    "edits": [
+      {
+        "path": "shop/app.py",
+        "old": "    count = len(ratings)\n    pass\n    return {\"count\": count, \"avg\": avg}",
+        "new": "    count = len(ratings)\n    avg = sum(ratings) / count if count else 0\n    return {\"count\": count, \"avg\": avg}"
+      }
+    ],
+    "started": 1797784570.6706665,
+    "finished": 1797784572.3047407,
+    "tokens": 87,
+    "error": null
+  },
+  "candidates": [
+    {
+      "agent": "agent-5",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    count = len(ratings)\n    pass\n    return {\"count\": count, \"avg\": avg}",
+          "new": "    count = len(ratings)\n    avg = sum(ratings) / count if count else 0\n    return {\"count\": count, \"avg\": avg}"
+        }
+      ],
+      "started": 1797784570.6706665,
+      "finished": 1797784572.3047407,
+      "tokens": 87,
+      "error": null
+    },
+    {
+      "agent": "agent-3",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    count = len(ratings)\n    pass\n    return {\"count\": count, \"avg\": avg}",
+          "new": "    count = len(ratings)\n    avg = sum(ratings) / count if count else 0\n    return {\"count\": count, \"avg\": avg}"
+        }
+      ],
+      "started": 1797784570.667154,
+      "finished": 1797784572.789529,
+      "tokens": 87,
+      "error": null
+    },
+    {
+      "agent": "agent-8",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    ratings = _REVIEWS.get(product_id, [])\n    count = len(ratings)\n    pass\n    return {\"count\": count, \"avg\": avg}",
+          "new": "    ratings = _REVIEWS.get(product_id, [])\n    count = len(ratings)\n    avg = sum(ratings) / count if count else 0\n    return {\"count\": count, \"avg\": avg}"
+        }
+      ],
+      "started": 1797784570.6746664,
+      "finished": 1797784572.7925286,
+      "tokens": 115,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-5",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": true,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {},
+      "passed": true,
+      "ms": 6448,
+      "details": {
+        "V2": "6 passed in 1.31s",
+        "V3": "2 samples replayed clean",
+        "V4": "3 passed in 0.61s",
+        "V5": "6 passed in 0.85s",
+        "V1": "edits applied \u00b7 app started"
+      }
+    }
+  ],
+  "timings": {
+    "inject": 6344,
+    "detect": 7312,
+    "first_candidate": 9442,
+    "verified": 15899,
+    "swapped": 15899
+  },
+  "failed_requests": 60,
+  "total_requests": 476,
+  "escalated": false,
+  "memory": [
+    {
+      "incident": "inc-1797531897602-15b340",
+      "feature": "reviews",
+      "operator": "delete_stmt",
+      "path": "shop/app.py",
+      "line": "198",
+      "agent": "agent-5",
+      "old": "    ratings = _REVIEWS.get(product_id, [])\n    count = len(ratings)\n    pass\n    return {\"count\": count, \"avg\": avg}",
+      "new": "    ratings = _REVIEWS.get(product_id, [])\n    count = len(ratings)\n    avg = sum(ratings) / count if count else 0\n    return {\"count\": count, \"avg\": avg}",
+      "kind": "exact"
+    },
+    {
+      "incident": "inc-1797784145516-a8e626",
+      "feature": "reviews",
+      "operator": "delete_stmt",
+      "path": "shop/app.py",
+      "line": "198",
+      "agent": "agent-5",
+      "old": "    count = len(ratings)\n    pass\n    return {\"count\": count, \"avg\": avg}",
+      "new": "    count = len(ratings)\n    avg = sum(ratings) / count if count else 0\n    return {\"count\": count, \"avg\": avg}",
+      "kind": "exact"
+    },
+    {
+      "incident": "inc-1797531103865-426510",
+      "feature": "wishlist",
+      "operator": "delete_stmt",
+      "path": "shop/app.py",
+      "line": "211",
+      "agent": "agent-8",
+      "old": "@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    pass",
+      "new": "@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    return _WISHLIST.get(user, [])",
+      "kind": "similar"
+    }
+  ],
+  "models": [
+    "firerouter"
+  ]
+}

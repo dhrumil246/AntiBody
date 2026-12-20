@@ -1,0 +1,227 @@
+{
+  "incident": {
+    "id": "inc-1797784251850-f2d53c",
+    "deploy_id": "reviews-89c1a0eb",
+    "detected_at": 1797784251.8509212,
+    "samples": [
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/35",
+        "body": null,
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "line_total",
+        "ok": false,
+        "detail": "line_cents == unit_cents * qty",
+        "seed": 498222551
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/35",
+        "body": null,
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "subtotal",
+        "ok": false,
+        "detail": "expected 14998",
+        "seed": 498222551
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/35",
+        "body": null,
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "discount",
+        "ok": false,
+        "detail": "expected 1499",
+        "seed": 498222551
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/35",
+        "body": null,
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "tax",
+        "ok": false,
+        "detail": "expected 1080",
+        "seed": 498222551
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/35",
+        "body": null,
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "total",
+        "ok": false,
+        "detail": "expected 14579",
+        "seed": 498222551
+      }
+    ],
+    "log_tail": ""
+  },
+  "deploy": {
+    "id": "reviews-89c1a0eb",
+    "feature": "reviews",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_REVIEWS: dict[int, list[int]] = {}\n\n\ndef _review_summary(product_id: int) -> dict:\n    ratings = _REVIEWS.get(product_id, [])\n    count = len(ratings)\n    avg = round(sum(ratings) / count, 2) if count else 0.0\n    return {\"count\": count, \"avg\": avg}\n\n\n@app.post(\"/products/{product_id}/reviews\")\ndef add_review(product_id: int, body: dict):\n    rating = body.get(\"rating\")\n    conn = db.connect(db_path())\n    prod = conn.execute(\"SELECT id FROM products WHERE id = ?\", (product_id,)).fetchone()\n    conn.close()\n    if prod is None:\n        raise HTTPException(status_code=404, detail=\"product not found\")\n    if not isinstance(rating, int) or isinstance(rating, bool) or rating < 1 or rating > 5:\n        raise HTTPException(status_code=400, detail=\"rating must be 1..5\")\n    _REVIEWS.setdefault(product_id, []).append(rating)\n    return _review_summary(product_id)\n\n\n@app.get(\"/products/{product_id}/reviews\")\ndef get_reviews(product_id: int):\n    return _review_summary(product_id)\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/app.py",
+      "line": 116,
+      "operator": "drop_none_check",
+      "before": "    if existing is None:\n",
+      "after": "    if existing is not None:\n",
+      "edit": {
+        "path": "shop/app.py",
+        "old": "    if existing is None:\n",
+        "new": "    if existing is not None:\n"
+      },
+      "planted": false
+    },
+    "version_dir": "runs\\tmp\\versions\\inject-reviews-89c1a0eb-0"
+  },
+  "winner": {
+    "agent": "agent-7",
+    "model": "nexus",
+    "edits": [
+      {
+        "path": "shop/app.py",
+        "old": "    if existing is not None:\n        conn.execute(\n            \"INSERT INTO cart_items (cart_id, product_id, qty) VALUES (?, ?, ?)\",\n            (cart_id, item.product_id, item.qty),\n        )\n    else:\n        conn.execute(\n            \"UPDATE cart_items SET qty = qty + ? WHERE cart_id = ? AND product_id = ?\",\n            (item.qty, cart_id, item.product_id),\n        )",
+        "new": "    if existing is not None:\n        conn.execute(\n            \"UPDATE cart_items SET qty = qty + ? WHERE cart_id = ? AND product_id = ?\",\n            (item.qty, cart_id, item.product_id),\n        )\n    else:\n        conn.execute(\n            \"INSERT INTO cart_items (cart_id, product_id, qty) VALUES (?, ?, ?)\",\n            (cart_id, item.product_id, item.qty),\n        )"
+      }
+    ],
+    "started": 1797784252.1984372,
+    "finished": 1797784254.0092607,
+    "tokens": 240,
+    "error": null
+  },
+  "candidates": [
+    {
+      "agent": "agent-7",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    if existing is not None:\n        conn.execute(\n            \"INSERT INTO cart_items (cart_id, product_id, qty) VALUES (?, ?, ?)\",\n            (cart_id, item.product_id, item.qty),\n        )\n    else:\n        conn.execute(\n            \"UPDATE cart_items SET qty = qty + ? WHERE cart_id = ? AND product_id = ?\",\n            (item.qty, cart_id, item.product_id),\n        )",
+          "new": "    if existing is not None:\n        conn.execute(\n            \"UPDATE cart_items SET qty = qty + ? WHERE cart_id = ? AND product_id = ?\",\n            (item.qty, cart_id, item.product_id),\n        )\n    else:\n        conn.execute(\n            \"INSERT INTO cart_items (cart_id, product_id, qty) VALUES (?, ?, ?)\",\n            (cart_id, item.product_id, item.qty),\n        )"
+        }
+      ],
+      "started": 1797784252.1984372,
+      "finished": 1797784254.0092607,
+      "tokens": 240,
+      "error": null
+    },
+    {
+      "agent": "agent-1",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    if existing is not None:\n        conn.execute(\n            \"INSERT INTO cart_items (cart_id, product_id, qty) VALUES (?, ?, ?)\",\n            (cart_id, item.product_id, item.qty),\n        )\n    else:\n        conn.execute(\n            \"UPDATE cart_items SET qty = qty + ? WHERE cart_id = ? AND product_id = ?\",\n            (item.qty, cart_id, item.product_id),\n        )",
+          "new": "    if existing is not None:\n        conn.execute(\n            \"UPDATE cart_items SET qty = qty + ? WHERE cart_id = ? AND product_id = ?\",\n            (item.qty, cart_id, item.product_id),\n        )\n    else:\n        conn.execute(\n            \"INSERT INTO cart_items (cart_id, product_id, qty) VALUES (?, ?, ?)\",\n            (cart_id, item.product_id, item.qty),\n        )"
+        }
+      ],
+      "started": 1797784252.1883361,
+      "finished": 1797784254.3934636,
+      "tokens": 240,
+      "error": null
+    },
+    {
+      "agent": "agent-6",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    if existing is not None:\n        conn.execute(\n            \"INSERT INTO cart_items (cart_id, product_id, qty) VALUES (?, ?, ?)\",\n            (cart_id, item.product_id, item.qty),\n        )\n    else:\n        conn.execute(\n            \"UPDATE cart_items SET qty = qty + ? WHERE cart_id = ? AND product_id = ?\",\n            (item.qty, cart_id, item.product_id),\n        )",
+          "new": "    if existing is not None:\n        conn.execute(\n            \"UPDATE cart_items SET qty = qty + ? WHERE cart_id = ? AND product_id = ?\",\n            (item.qty, cart_id, item.product_id),\n        )\n    else:\n        conn.execute(\n            \"INSERT INTO cart_items (cart_id, product_id, qty) VALUES (?, ?, ?)\",\n            (cart_id, item.product_id, item.qty),\n        )"
+        }
+      ],
+      "started": 1797784252.1964293,
+      "finished": 1797784254.3969889,
+      "tokens": 240,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-7",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": true,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {},
+      "passed": true,
+      "ms": 6275,
+      "details": {
+        "V2": "6 passed in 0.86s",
+        "V3": "5 samples replayed clean",
+        "V4": "3 passed in 0.59s",
+        "V5": "6 passed in 0.85s",
+        "V1": "edits applied \u00b7 app started"
+      }
+    }
+  ],
+  "timings": {
+    "inject": 3754,
+    "detect": 3762,
+    "first_candidate": 5921,
+    "verified": 12215,
+    "swapped": 12215
+  },
+  "failed_requests": 0,
+  "total_requests": 300,
+  "escalated": false,
+  "memory": [
+    {
+      "incident": "inc-1797531965830-0f5550",
+      "feature": "reviews",
+      "operator": "drop_none_check",
+      "path": "shop/app.py",
+      "line": "116",
+      "agent": "agent-7",
+      "old": "    if existing is not None:\n        conn.execute(\n            \"INSERT INTO cart_items (cart_id, product_id, qty) VALUES (?, ?, ?)\",\n            (cart_id, item.product_id, item.qty),\n        )\n    else:\n        conn.execute(\n            \"UPDATE cart_items SET qty = qty + ? WHERE cart_id = ? AND product_id = ?\",\n            (item.qty, cart_id, item.product_id),\n        )",
+      "new": "    if existing is not None:\n        conn.execute(\n            \"UPDATE cart_items SET qty = qty + ? WHERE cart_id = ? AND product_id = ?\",\n            (item.qty, cart_id, item.product_id),\n        )\n    else:\n        conn.execute(\n            \"INSERT INTO cart_items (cart_id, product_id, qty) VALUES (?, ?, ?)\",\n            (cart_id, item.product_id, item.qty),\n        )",
+      "kind": "exact"
+    },
+    {
+      "incident": "inc-1797531110269-8bf247",
+      "feature": "gift_cards",
+      "operator": "delete_stmt",
+      "path": "shop/app.py",
+      "line": "205",
+      "agent": "agent-6",
+      "old": "    pass\n    view = cart_view(conn, cart_id)",
+      "new": "    _GIFT_APPLIED[cart_id] = GIFT_CODES[code]\n    view = cart_view(conn, cart_id)",
+      "kind": "similar"
+    },
+    {
+      "incident": "inc-1797531119819-8b8378",
+      "feature": "gift_cards",
+      "operator": "drop_none_check",
+      "path": "shop/app.py",
+      "line": "106",
+      "agent": "agent-6",
+      "old": "    if prod is not None:\n        conn.close()\n        raise HTTPException(status_code=404, detail=\"product not found\")",
+      "new": "    if prod is None:\n        conn.close()\n        raise HTTPException(status_code=404, detail=\"product not found\")",
+      "kind": "similar"
+    }
+  ],
+  "models": [
+    "nexus"
+  ]
+}

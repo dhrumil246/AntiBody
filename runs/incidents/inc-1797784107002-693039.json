@@ -1,0 +1,194 @@
+{
+  "incident": {
+    "id": "inc-1797784107002-693039",
+    "deploy_id": "wishlist-5865ae08",
+    "detected_at": 1797784107.0022871,
+    "samples": [
+      {
+        "journey": "bad_qty",
+        "method": "POST",
+        "path": "/cart/183/items",
+        "body": {
+          "product_id": 6,
+          "qty": 0
+        },
+        "status": 502,
+        "response": "upstream error: ConnectError",
+        "invariant": "status",
+        "ok": false,
+        "detail": "qty=0 must be rejected",
+        "seed": 53619128
+      },
+      {
+        "journey": "reviews",
+        "method": "GET",
+        "path": "/products",
+        "body": null,
+        "status": 0,
+        "response": "",
+        "invariant": "status",
+        "ok": false,
+        "detail": "no products",
+        "seed": 1548976672
+      }
+    ],
+    "log_tail": ""
+  },
+  "deploy": {
+    "id": "wishlist-5865ae08",
+    "feature": "wishlist",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_WISHLIST: dict[str, list[int]] = {}\n\n\n@app.post(\"/wishlist/{user}\")\ndef add_wishlist(user: str, body: dict):\n    product_id = body.get(\"product_id\")\n    conn = db.connect(db_path())\n    prod = conn.execute(\"SELECT id FROM products WHERE id = ?\", (product_id,)).fetchone()\n    conn.close()\n    if prod is None:\n        raise HTTPException(status_code=404, detail=\"product not found\")\n    ids = _WISHLIST.setdefault(user, [])\n    if product_id not in ids:\n        ids.append(product_id)\n    return ids\n\n\n@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    return _WISHLIST.get(user, [])\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/app.py",
+      "line": 135,
+      "operator": "delete_stmt",
+      "before": "    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)\n    view = cart_view(conn, cart_id)\n",
+      "after": "    conn = db.connect(db_path())\n    pass\n    view = cart_view(conn, cart_id)\n",
+      "edit": {
+        "path": "shop/app.py",
+        "old": "    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)\n    view = cart_view(conn, cart_id)\n",
+        "new": "    conn = db.connect(db_path())\n    pass\n    view = cart_view(conn, cart_id)\n"
+      },
+      "planted": false
+    },
+    "version_dir": "runs\\tmp\\versions\\inject-wishlist-5865ae08-0"
+  },
+  "winner": {
+    "agent": "agent-1",
+    "model": "nexus",
+    "edits": [
+      {
+        "path": "shop/app.py",
+        "old": "    if item.qty < 1 or new_qty > prod[\"stock\"]:\n        conn.close()\n        raise HTTPException(status_code=400, detail=\"invalid qty\")",
+        "new": "    if item.qty < 1 or new_qty > prod[\"stock\"]:\n        conn.close()\n        raise HTTPException(status_code=400, detail=\"invalid qty\")"
+      }
+    ],
+    "started": 1797784107.177731,
+    "finished": 1797784109.0145135,
+    "tokens": 112,
+    "error": null
+  },
+  "candidates": [
+    {
+      "agent": "agent-1",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    if item.qty < 1 or new_qty > prod[\"stock\"]:\n        conn.close()\n        raise HTTPException(status_code=400, detail=\"invalid qty\")",
+          "new": "    if item.qty < 1 or new_qty > prod[\"stock\"]:\n        conn.close()\n        raise HTTPException(status_code=400, detail=\"invalid qty\")"
+        }
+      ],
+      "started": 1797784107.177731,
+      "finished": 1797784109.0145135,
+      "tokens": 112,
+      "error": null
+    },
+    {
+      "agent": "agent-6",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    conn = db.connect(db_path())\n    pass\n    view = cart_view(conn, cart_id)",
+          "new": "    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)\n    view = cart_view(conn, cart_id)"
+        }
+      ],
+      "started": 1797784107.1847475,
+      "finished": 1797784109.2031064,
+      "tokens": 82,
+      "error": null
+    },
+    {
+      "agent": "agent-3",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    existing = conn.execute(\n        \"SELECT qty FROM cart_items WHERE cart_id = ? AND product_id = ?\",\n        (cart_id, item.product_id),\n    ).fetchone()\n    new_qty = item.qty if existing is None else existing[\"qty\"] + item.qty\n    if item.qty < 1 or new_qty > prod[\"stock\"]:\n        conn.close()\n        raise HTTPException(status_code=400, detail=\"invalid qty\")",
+          "new": "    if item.qty < 1:\n        conn.close()\n        raise HTTPException(status_code=400, detail=\"invalid qty\")\n    existing = conn.execute(\n        \"SELECT qty FROM cart_items WHERE cart_id = ? AND product_id = ?\",\n        (cart_id, item.product_id),\n    ).fetchone()\n    new_qty = item.qty if existing is None else existing[\"qty\"] + item.qty\n    if new_qty > prod[\"stock\"]:\n        conn.close()\n        raise HTTPException(status_code=400, detail=\"invalid qty\")"
+        }
+      ],
+      "started": 1797784107.1807446,
+      "finished": 1797784109.2041056,
+      "tokens": 278,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-1",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": true,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {},
+      "passed": true,
+      "ms": 5123,
+      "details": {
+        "V2": "6 passed in 0.87s",
+        "V3": "2 samples replayed clean",
+        "V4": "2 passed in 0.60s",
+        "V5": "6 passed in 1.23s",
+        "V1": "edits applied \u00b7 app started"
+      }
+    }
+  ],
+  "timings": {
+    "inject": 12171,
+    "detect": 16364,
+    "first_candidate": 18377,
+    "verified": 23507,
+    "swapped": 23507
+  },
+  "failed_requests": 17,
+  "total_requests": 17,
+  "escalated": false,
+  "memory": [
+    {
+      "incident": "inc-1797531103865-426510",
+      "feature": "wishlist",
+      "operator": "delete_stmt",
+      "path": "shop/app.py",
+      "line": "211",
+      "agent": "agent-8",
+      "old": "@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    pass",
+      "new": "@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    return _WISHLIST.get(user, [])",
+      "kind": "similar"
+    },
+    {
+      "incident": "inc-1797531110269-8bf247",
+      "feature": "gift_cards",
+      "operator": "delete_stmt",
+      "path": "shop/app.py",
+      "line": "205",
+      "agent": "agent-6",
+      "old": "    pass\n    view = cart_view(conn, cart_id)",
+      "new": "    _GIFT_APPLIED[cart_id] = GIFT_CODES[code]\n    view = cart_view(conn, cart_id)",
+      "kind": "similar"
+    },
+    {
+      "incident": "inc-1797531115471-1d8e0e",
+      "feature": "wishlist",
+      "operator": "delete_stmt",
+      "path": "shop/app.py",
+      "line": "197",
+      "agent": "agent-5",
+      "old": "def add_wishlist(user: str, body: dict):\n    pass\n    conn = db.connect(db_path())\n    prod = conn.execute(\"SELECT id FROM products WHERE id = ?\", (product_id,)).fetchone()",
+      "new": "def add_wishlist(user: str, body: dict):\n    product_id = body.get(\"product_id\")\n    conn = db.connect(db_path())\n    prod = conn.execute(\"SELECT id FROM products WHERE id = ?\", (product_id,)).fetchone()",
+      "kind": "similar"
+    }
+  ],
+  "models": [
+    "nexus"
+  ]
+}

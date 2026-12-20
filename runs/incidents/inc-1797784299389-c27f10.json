@@ -1,0 +1,215 @@
+{
+  "incident": {
+    "id": "inc-1797784299389-c27f10",
+    "deploy_id": "wishlist-38f11a50",
+    "detected_at": 1797784299.3892522,
+    "samples": [
+      {
+        "journey": "checkout",
+        "method": "POST",
+        "path": "/cart",
+        "body": null,
+        "status": 0,
+        "response": "",
+        "invariant": "status",
+        "ok": false,
+        "detail": "no cart",
+        "seed": 403091177
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "POST",
+        "path": "/cart",
+        "body": null,
+        "status": 0,
+        "response": "",
+        "invariant": "status",
+        "ok": false,
+        "detail": "no cart",
+        "seed": 1124340783
+      },
+      {
+        "journey": "checkout",
+        "method": "POST",
+        "path": "/cart/2/checkout",
+        "body": null,
+        "status": 500,
+        "response": "Internal Server Error",
+        "invariant": "order_total",
+        "ok": false,
+        "detail": "expected 26242",
+        "seed": 360466938
+      },
+      {
+        "journey": "checkout",
+        "method": "GET",
+        "path": "/products",
+        "body": null,
+        "status": 500,
+        "response": "Internal Server Error",
+        "invariant": "stock_decrement",
+        "ok": false,
+        "detail": "expected stock 47",
+        "seed": 360466938
+      }
+    ],
+    "log_tail": "  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\starlette\\applications.py\", line 96, in __call__\n    await self.middleware_stack(scope, receive, send)\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\starlette\\middleware\\errors.py\", line 186, in __call__\n    raise exc\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\starlette\\middleware\\errors.py\", line 164, in __call__\n    await self.app(scope, receive, _send)\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\fastapi\\telemetry\\_asgi.py\", line 164, in __call__\n    await self.app(scope, receive, send)\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\fastapi\\_body_limit.py\", line 80, in __call__\n    await self.app(scope, receive, send)\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\starlette\\middleware\\exceptions.py\", line 63, in __call__\n    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\starlette\\_exception_handler.py\", line 53, in wrapped_app\n    raise exc\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\starlette\\_exception_handler.py\", line 42, in wrapped_app\n    await app(scope, receive, sender)\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\fastapi\\middleware\\asyncexitstack.py\", line 18, in __call__\n    await self.app(scope, receive, send)\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\starlette\\routing.py\", line 697, in __call__\n    await self.middleware_stack(scope, receive, send)\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\fastapi\\routing.py\", line 2965, in app\n    await route.handle(scope, receive, send)\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\fastapi\\routing.py\", line 1381, in handle\n    await super().handle(scope, receive, send)\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\starlette\\routing.py\", line 303, in handle\n    await self.app(scope, receive, send)\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\fastapi\\routing.py\", line 179, in app\n    await wrap_app_handling_exceptions(app, request)(scope, receive, send)\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\starlette\\_exception_handler.py\", line 53, in wrapped_app\n    raise exc\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\starlette\\_exception_handler.py\", line 42, in wrapped_app\n    await app(scope, receive, sender)\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\fastapi\\routing.py\", line 165, in app\n    response = await f(request)\n               ^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\fastapi\\routing.py\", line 769, in app\n    raw_response = await run_endpoint_function(\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\fastapi\\routing.py\", line 390, in run_endpoint_function\n    return await run_in_threadpool(\n           ^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\starlette\\concurrency.py\", line 34, in run_in_threadpool\n    return await anyio.to_thread.run_sync(func)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\anyio\\to_thread.py\", line 65, in run_sync\n    return await get_async_backend().run_sync_in_worker_thread(\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\anyio\\_backends\\_asyncio.py\", line 2779, in run_sync_in_worker_thread\n    return await future\n           ^^^^^^^^^^^^\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\anyio\\_backends\\_asyncio.py\", line 1124, in run\n    result = context.run(func, *args)\n             ^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\.venv\\Lib\\site-packages\\fastapi\\telemetry\\_api.py\", line 251, in _run_sync_endpoint\n    return function(**arguments)\n           ^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\heet1\\Desktop\\Hackathon-Projects\\AntiBody\\runs\\tmp\\versions\\inject-wishlist-38f11a50-4\\shop\\app.py\", line 142, in checkout\n    if not view[\"items\"]:\n           ~~~~^^^^^^^^^\nTypeError: 'NoneType' object is not subscriptable"
+  },
+  "deploy": {
+    "id": "wishlist-38f11a50",
+    "feature": "wishlist",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_WISHLIST: dict[str, list[int]] = {}\n\n\n@app.post(\"/wishlist/{user}\")\ndef add_wishlist(user: str, body: dict):\n    product_id = body.get(\"product_id\")\n    conn = db.connect(db_path())\n    prod = conn.execute(\"SELECT id FROM products WHERE id = ?\", (product_id,)).fetchone()\n    conn.close()\n    if prod is None:\n        raise HTTPException(status_code=404, detail=\"product not found\")\n    ids = _WISHLIST.setdefault(user, [])\n    if product_id not in ids:\n        ids.append(product_id)\n    return ids\n\n\n@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    return _WISHLIST.get(user, [])\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/app.py",
+      "line": 50,
+      "operator": "delete_stmt",
+      "before": "    return {\n        \"items\": items,\n        \"subtotal_cents\": sub,\n        \"discount_cents\": disc,\n        \"tax_cents\": tax_cents,\n        \"total_cents\": tot,\n    }\n",
+      "after": "    pass\n",
+      "edit": {
+        "path": "shop/app.py",
+        "old": "    return {\n        \"items\": items,\n        \"subtotal_cents\": sub,\n        \"discount_cents\": disc,\n        \"tax_cents\": tax_cents,\n        \"total_cents\": tot,\n    }\n",
+        "new": "    pass\n"
+      },
+      "planted": false
+    },
+    "version_dir": "runs\\tmp\\versions\\inject-wishlist-38f11a50-4"
+  },
+  "winner": {
+    "agent": "agent-1",
+    "model": "nexus",
+    "edits": [
+      {
+        "path": "shop/app.py",
+        "old": "    tot = pricing.total(sub, disc, tax_cents)\n    pass\n",
+        "new": "    tot = pricing.total(sub, disc, tax_cents)\n    return {\n        \"items\": items,\n        \"subtotal_cents\": sub,\n        \"discount_cents\": disc,\n        \"tax_cents\": tax_cents,\n        \"total_cents\": tot,\n    }\n"
+      }
+    ],
+    "started": 1797784299.569941,
+    "finished": 1797784301.054431,
+    "tokens": 111,
+    "error": null
+  },
+  "candidates": [
+    {
+      "agent": "agent-1",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    tot = pricing.total(sub, disc, tax_cents)\n    pass\n",
+          "new": "    tot = pricing.total(sub, disc, tax_cents)\n    return {\n        \"items\": items,\n        \"subtotal_cents\": sub,\n        \"discount_cents\": disc,\n        \"tax_cents\": tax_cents,\n        \"total_cents\": tot,\n    }\n"
+        }
+      ],
+      "started": 1797784299.569941,
+      "finished": 1797784301.054431,
+      "tokens": 111,
+      "error": null
+    },
+    {
+      "agent": "agent-7",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    tot = pricing.total(sub, disc, tax_cents)\n    pass\n",
+          "new": "    tot = pricing.total(sub, disc, tax_cents)\n    return {\n        \"cart_id\": cart_id,\n        \"items\": items,\n        \"subtotal_cents\": sub,\n        \"discount_cents\": disc,\n        \"tax_cents\": tax_cents,\n        \"total_cents\": tot,\n    }\n"
+        }
+      ],
+      "started": 1797784299.5753043,
+      "finished": 1797784301.2765584,
+      "tokens": 120,
+      "error": null
+    },
+    {
+      "agent": "agent-2",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    tot = pricing.total(sub, disc, tax_cents)\n    pass\n",
+          "new": "    tot = pricing.total(sub, disc, tax_cents)\n    return {\n        \"items\": items,\n        \"subtotal_cents\": sub,\n        \"discount_cents\": disc,\n        \"tax_cents\": tax_cents,\n        \"total_cents\": tot,\n    }\n"
+        }
+      ],
+      "started": 1797784299.570941,
+      "finished": 1797784301.4638147,
+      "tokens": 111,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-1",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": true,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {},
+      "passed": true,
+      "ms": 5059,
+      "details": {
+        "V2": "6 passed in 0.83s",
+        "V3": "9 samples replayed clean",
+        "V4": "2 passed in 0.57s",
+        "V5": "6 passed in 1.10s",
+        "V1": "edits applied \u00b7 app started"
+      }
+    }
+  ],
+  "timings": {
+    "inject": 9166,
+    "detect": 14329,
+    "first_candidate": 15994,
+    "verified": 21058,
+    "swapped": 21058
+  },
+  "failed_requests": 11,
+  "total_requests": 132,
+  "escalated": false,
+  "memory": [
+    {
+      "incident": "inc-1797532379890-a57961",
+      "feature": "wishlist",
+      "operator": "delete_stmt",
+      "path": "shop/app.py",
+      "line": "50",
+      "agent": "agent-6",
+      "old": "    tot = pricing.total(sub, disc, tax_cents)\n    pass\n",
+      "new": "    tot = pricing.total(sub, disc, tax_cents)\n    return {\n        \"items\": items,\n        \"subtotal_cents\": sub,\n        \"discount_cents\": disc,\n        \"tax_cents\": tax_cents,\n        \"total_cents\": tot,\n    }\n",
+      "kind": "exact"
+    },
+    {
+      "incident": "inc-1797532393867-c657f6",
+      "feature": "wishlist",
+      "operator": "delete_stmt",
+      "path": "shop/app.py",
+      "line": "50",
+      "agent": "agent-6",
+      "old": "    tot = pricing.total(sub, disc, tax_cents)\n    pass\n",
+      "new": "    tot = pricing.total(sub, disc, tax_cents)\n    return {\n        \"cart_id\": cart_id,\n        \"items\": items,\n        \"subtotal_cents\": sub,\n        \"discount_cents\": disc,\n        \"tax_cents\": tax_cents,\n        \"total_cents\": tot,\n    }\n",
+      "kind": "exact"
+    },
+    {
+      "incident": "inc-1797531103865-426510",
+      "feature": "wishlist",
+      "operator": "delete_stmt",
+      "path": "shop/app.py",
+      "line": "211",
+      "agent": "agent-8",
+      "old": "@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    pass",
+      "new": "@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    return _WISHLIST.get(user, [])",
+      "kind": "similar"
+    }
+  ],
+  "models": [
+    "nexus"
+  ]
+}

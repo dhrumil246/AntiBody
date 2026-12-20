@@ -1,0 +1,402 @@
+{
+  "incident": {
+    "id": "inc-1797784070683-413f3e",
+    "deploy_id": "gift_cards-d308dc42",
+    "detected_at": 1797784070.6833553,
+    "samples": [
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/36",
+        "body": null,
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "line_total",
+        "ok": false,
+        "detail": "line_cents == unit_cents * qty",
+        "seed": 1402676322
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/36",
+        "body": null,
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "subtotal",
+        "ok": false,
+        "detail": "expected 10999",
+        "seed": 1402676322
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/36",
+        "body": null,
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "discount",
+        "ok": false,
+        "detail": "expected 1099",
+        "seed": 1402676322
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/36",
+        "body": null,
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "tax",
+        "ok": false,
+        "detail": "expected 792",
+        "seed": 1402676322
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/36",
+        "body": null,
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "total",
+        "ok": false,
+        "detail": "expected 10692",
+        "seed": 1402676322
+      }
+    ],
+    "log_tail": ""
+  },
+  "deploy": {
+    "id": "gift_cards-d308dc42",
+    "feature": "gift_cards",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "    # @anchor:cart_total\n    tax_cents = pricing.tax(sub - disc)\n    tot = pricing.total(sub, disc, tax_cents)\n",
+        "new": "    # @anchor:cart_total\n    gift_cents = min(_GIFT_APPLIED.get(cart_id, 0), sub - disc)\n    tax_cents = pricing.tax(sub - disc - gift_cents)\n    tot = max(0, pricing.total(sub, disc, tax_cents) - gift_cents)\n"
+      },
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_GIFT_APPLIED: dict[int, int] = {}\nGIFT_CODES = {\"GIFT10\": 1000, \"GIFT50\": 5000}\n\n\n@app.post(\"/cart/{cart_id}/gift-card\")\ndef apply_gift_card(cart_id: int, body: dict):\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)\n    code = body.get(\"code\")\n    if code not in GIFT_CODES:\n        conn.close()\n        raise HTTPException(status_code=404, detail=\"unknown gift card\")\n    _GIFT_APPLIED[cart_id] = GIFT_CODES[code]\n    view = cart_view(conn, cart_id)\n    conn.close()\n    return view\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/app.py",
+      "line": 73,
+      "operator": "delete_stmt",
+      "before": "    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products ORDER BY id\").fetchall()\n",
+      "after": "    pass\n",
+      "edit": {
+        "path": "shop/app.py",
+        "old": "    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products ORDER BY id\").fetchall()\n",
+        "new": "    pass\n"
+      },
+      "planted": false
+    },
+    "version_dir": "runs\\tmp\\versions\\inject-gift_cards-d308dc42-0"
+  },
+  "winner": null,
+  "candidates": [
+    {
+      "agent": "agent-2",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    conn = db.connect(db_path())\n    pass\n    conn.close()\n    return [dict(r) for r in rows]",
+          "new": "    conn = db.connect(db_path())\n    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products\").fetchall()\n    conn.close()\n    return [dict(r) for r in rows]"
+        }
+      ],
+      "started": 1797784071.0204566,
+      "finished": 1797784072.3572423,
+      "tokens": 107,
+      "error": null
+    },
+    {
+      "agent": "agent-4",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    conn = db.connect(db_path())\n    pass\n    conn.close()\n    return [dict(r) for r in rows]",
+          "new": "    conn = db.connect(db_path())\n    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products\").fetchall()\n    conn.close()\n    return [dict(r) for r in rows]"
+        }
+      ],
+      "started": 1797784071.0224578,
+      "finished": 1797784072.3713038,
+      "tokens": 107,
+      "error": null
+    },
+    {
+      "agent": "agent-5",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    conn = db.connect(db_path())\n    pass\n    conn.close()\n    return [dict(r) for r in rows]",
+          "new": "    conn = db.connect(db_path())\n    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products\").fetchall()\n    conn.close()\n    return [dict(r) for r in rows]"
+        }
+      ],
+      "started": 1797784071.0244563,
+      "finished": 1797784072.4759464,
+      "tokens": 107,
+      "error": null
+    },
+    {
+      "agent": "agent-7",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    conn = db.connect(db_path())\n    pass\n    conn.close()\n    return [dict(r) for r in rows]",
+          "new": "    conn = db.connect(db_path())\n    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products\").fetchall()\n    conn.close()\n    return [dict(r) for r in rows]"
+        }
+      ],
+      "started": 1797784071.026456,
+      "finished": 1797784072.4809475,
+      "tokens": 107,
+      "error": null
+    },
+    {
+      "agent": "agent-1",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    conn = db.connect(db_path())\n    pass\n    conn.close()\n    return [dict(r) for r in rows]",
+          "new": "    conn = db.connect(db_path())\n    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products\").fetchall()\n    conn.close()\n    return [dict(r) for r in rows]"
+        }
+      ],
+      "started": 1797784071.0183868,
+      "finished": 1797784072.535053,
+      "tokens": 107,
+      "error": null
+    },
+    {
+      "agent": "agent-6",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    conn = db.connect(db_path())\n    pass\n    conn.close()\n    return [dict(r) for r in rows]",
+          "new": "    conn = db.connect(db_path())\n    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products\").fetchall()\n    conn.close()\n    return [dict(r) for r in rows]"
+        }
+      ],
+      "started": 1797784071.0254595,
+      "finished": 1797784072.8093302,
+      "tokens": 107,
+      "error": null
+    },
+    {
+      "agent": "agent-3",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    conn = db.connect(db_path())\n    pass\n    conn.close()\n    return [dict(r) for r in rows]",
+          "new": "    conn = db.connect(db_path())\n    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products\").fetchall()\n    conn.close()\n    return [dict(r) for r in rows]"
+        }
+      ],
+      "started": 1797784071.0214577,
+      "finished": 1797784073.0642135,
+      "tokens": 107,
+      "error": null
+    },
+    {
+      "agent": "agent-8",
+      "model": "nexus",
+      "edits": [],
+      "started": 1797784071.0274553,
+      "finished": 1797784090.6167617,
+      "tokens": 4096,
+      "error": "bad_format"
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-2",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "startup_failed",
+        "V1_log": ""
+      },
+      "passed": false,
+      "ms": 5735,
+      "details": {}
+    },
+    {
+      "agent": "agent-4",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "startup_failed",
+        "V1_log": ""
+      },
+      "passed": false,
+      "ms": 5930,
+      "details": {}
+    },
+    {
+      "agent": "agent-5",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "startup_failed",
+        "V1_log": ""
+      },
+      "passed": false,
+      "ms": 6335,
+      "details": {}
+    },
+    {
+      "agent": "agent-7",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "startup_failed",
+        "V1_log": ""
+      },
+      "passed": false,
+      "ms": 5100,
+      "details": {}
+    },
+    {
+      "agent": "agent-1",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "startup_failed",
+        "V1_log": ""
+      },
+      "passed": false,
+      "ms": 5235,
+      "details": {}
+    },
+    {
+      "agent": "agent-6",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "startup_failed",
+        "V1_log": ""
+      },
+      "passed": false,
+      "ms": 5941,
+      "details": {}
+    },
+    {
+      "agent": "agent-3",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "startup_failed",
+        "V1_log": ""
+      },
+      "passed": false,
+      "ms": 5674,
+      "details": {}
+    },
+    {
+      "agent": "agent-8",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "bad_format"
+      },
+      "passed": false,
+      "ms": 0,
+      "details": {}
+    }
+  ],
+  "timings": {
+    "inject": 3065,
+    "detect": 3091,
+    "first_candidate": 4786,
+    "verified": 23026,
+    "swapped": 23026
+  },
+  "failed_requests": 392,
+  "total_requests": 456,
+  "escalated": false,
+  "memory": [
+    {
+      "incident": "inc-1797531879158-58ff36",
+      "feature": "gift_cards",
+      "operator": "delete_stmt",
+      "path": "shop/app.py",
+      "line": "73",
+      "agent": "agent-2",
+      "old": "    conn = db.connect(db_path())\n    pass\n    conn.close()\n    return [dict(r) for r in rows]",
+      "new": "    conn = db.connect(db_path())\n    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products\").fetchall()\n    conn.close()\n    return [dict(r) for r in rows]",
+      "kind": "exact"
+    },
+    {
+      "incident": "inc-1797531103865-426510",
+      "feature": "wishlist",
+      "operator": "delete_stmt",
+      "path": "shop/app.py",
+      "line": "211",
+      "agent": "agent-8",
+      "old": "@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    pass",
+      "new": "@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    return _WISHLIST.get(user, [])",
+      "kind": "similar"
+    },
+    {
+      "incident": "inc-1797531110269-8bf247",
+      "feature": "gift_cards",
+      "operator": "delete_stmt",
+      "path": "shop/app.py",
+      "line": "205",
+      "agent": "agent-6",
+      "old": "    pass\n    view = cart_view(conn, cart_id)",
+      "new": "    _GIFT_APPLIED[cart_id] = GIFT_CODES[code]\n    view = cart_view(conn, cart_id)",
+      "kind": "similar"
+    }
+  ],
+  "models": [
+    "nexus"
+  ]
+}

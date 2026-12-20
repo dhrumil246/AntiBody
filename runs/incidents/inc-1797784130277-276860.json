@@ -1,0 +1,203 @@
+{
+  "incident": {
+    "id": "inc-1797784130277-276860",
+    "deploy_id": "wishlist-53235ac6",
+    "detected_at": 1797784130.2773294,
+    "samples": [
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/2",
+        "body": null,
+        "status": 200,
+        "response": "{\"items\":[{\"product_id\":9,\"qty\":1,\"unit_cents\":8999,\"line_cents\":8999},{\"product_id\":11,\"qty\":2,\"unit_cents\":24999,\"line_cents\":49998}],\"subtotal_cents\":58997,\"discount_cents\":58997000,\"tax_cents\":-4715040,\"total_cents\":-63653043}",
+        "invariant": "discount",
+        "ok": false,
+        "detail": "expected 5899",
+        "seed": 1803499007
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/2",
+        "body": null,
+        "status": 200,
+        "response": "{\"items\":[{\"product_id\":9,\"qty\":1,\"unit_cents\":8999,\"line_cents\":8999},{\"product_id\":11,\"qty\":2,\"unit_cents\":24999,\"line_cents\":49998}],\"subtotal_cents\":58997,\"discount_cents\":58997000,\"tax_cents\":-4715040,\"total_cents\":-63653043}",
+        "invariant": "tax",
+        "ok": false,
+        "detail": "expected 4248",
+        "seed": 1803499007
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/2",
+        "body": null,
+        "status": 200,
+        "response": "{\"items\":[{\"product_id\":9,\"qty\":1,\"unit_cents\":8999,\"line_cents\":8999},{\"product_id\":11,\"qty\":2,\"unit_cents\":24999,\"line_cents\":49998}],\"subtotal_cents\":58997,\"discount_cents\":58997000,\"tax_cents\":-4715040,\"total_cents\":-63653043}",
+        "invariant": "total",
+        "ok": false,
+        "detail": "expected 57346",
+        "seed": 1803499007
+      }
+    ],
+    "log_tail": ""
+  },
+  "deploy": {
+    "id": "wishlist-53235ac6",
+    "feature": "wishlist",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_WISHLIST: dict[str, list[int]] = {}\n\n\n@app.post(\"/wishlist/{user}\")\ndef add_wishlist(user: str, body: dict):\n    product_id = body.get(\"product_id\")\n    conn = db.connect(db_path())\n    prod = conn.execute(\"SELECT id FROM products WHERE id = ?\", (product_id,)).fetchone()\n    conn.close()\n    if prod is None:\n        raise HTTPException(status_code=404, detail=\"product not found\")\n    ids = _WISHLIST.setdefault(user, [])\n    if product_id not in ids:\n        ids.append(product_id)\n    return ids\n\n\n@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    return _WISHLIST.get(user, [])\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/pricing.py",
+      "line": 11,
+      "operator": "swap_arith",
+      "before": "        return (sub * 10) // 100\n",
+      "after": "        return (sub * 10) * 100\n",
+      "edit": {
+        "path": "shop/pricing.py",
+        "old": "        return (sub * 10) // 100\n",
+        "new": "        return (sub * 10) * 100\n"
+      },
+      "planted": false
+    },
+    "version_dir": "runs\\tmp\\versions\\inject-wishlist-53235ac6-1"
+  },
+  "winner": {
+    "agent": "agent-6",
+    "model": "nexus",
+    "edits": [
+      {
+        "path": "shop/pricing.py",
+        "old": "        return (sub * 10) * 100",
+        "new": "        return (sub * 10) // 100"
+      }
+    ],
+    "started": 1797784130.554812,
+    "finished": 1797784131.896682,
+    "tokens": 49,
+    "error": null
+  },
+  "candidates": [
+    {
+      "agent": "agent-6",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/pricing.py",
+          "old": "        return (sub * 10) * 100",
+          "new": "        return (sub * 10) // 100"
+        }
+      ],
+      "started": 1797784130.554812,
+      "finished": 1797784131.896682,
+      "tokens": 49,
+      "error": null
+    },
+    {
+      "agent": "agent-4",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/pricing.py",
+          "old": "        return (sub * 10) * 100",
+          "new": "        return (sub * 10) // 100"
+        }
+      ],
+      "started": 1797784130.5528133,
+      "finished": 1797784132.2245824,
+      "tokens": 49,
+      "error": null
+    },
+    {
+      "agent": "agent-3",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/pricing.py",
+          "old": "        return (sub * 10) * 100",
+          "new": "        return (sub * 10) // 100"
+        }
+      ],
+      "started": 1797784130.551813,
+      "finished": 1797784132.2255812,
+      "tokens": 49,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-6",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": true,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {},
+      "passed": true,
+      "ms": 8080,
+      "details": {
+        "V2": "6 passed in 0.95s",
+        "V3": "5 samples replayed clean",
+        "V4": "2 passed in 0.62s",
+        "V5": "6 passed in 0.83s",
+        "V1": "edits applied \u00b7 app started"
+      }
+    }
+  ],
+  "timings": {
+    "inject": 5319,
+    "detect": 5502,
+    "first_candidate": 7121,
+    "verified": 15225,
+    "swapped": 15225
+  },
+  "failed_requests": 0,
+  "total_requests": 499,
+  "escalated": false,
+  "memory": [
+    {
+      "incident": "inc-1797531893143-6532e1",
+      "feature": "wishlist",
+      "operator": "swap_arith",
+      "path": "shop/pricing.py",
+      "line": "11",
+      "agent": "agent-7",
+      "old": "        return (sub * 10) * 100",
+      "new": "        return (sub * 10) // 100",
+      "kind": "exact"
+    },
+    {
+      "incident": "inc-1797532107605-8273ac",
+      "feature": "wishlist",
+      "operator": "swap_arith",
+      "path": "shop/pricing.py",
+      "line": "11",
+      "agent": "agent-6",
+      "old": "        return (sub * 10) * 100",
+      "new": "        return sub * 10 // 100",
+      "kind": "exact"
+    },
+    {
+      "incident": "inc-1797531110269-8bf247",
+      "feature": "gift_cards",
+      "operator": "delete_stmt",
+      "path": "shop/app.py",
+      "line": "205",
+      "agent": "agent-6",
+      "old": "    pass\n    view = cart_view(conn, cart_id)",
+      "new": "    _GIFT_APPLIED[cart_id] = GIFT_CODES[code]\n    view = cart_view(conn, cart_id)",
+      "kind": "similar"
+    }
+  ],
+  "models": [
+    "nexus"
+  ]
+}

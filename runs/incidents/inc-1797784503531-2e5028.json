@@ -1,0 +1,232 @@
+{
+  "incident": {
+    "id": "inc-1797784503531-2e5028",
+    "deploy_id": "gift_cards-5b6811ee",
+    "detected_at": 1797784503.5313869,
+    "samples": [
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/1",
+        "body": null,
+        "status": 200,
+        "response": "null",
+        "invariant": "line_total",
+        "ok": false,
+        "detail": "line_cents == unit_cents * qty",
+        "seed": 1658600913
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/1",
+        "body": null,
+        "status": 200,
+        "response": "null",
+        "invariant": "subtotal",
+        "ok": false,
+        "detail": "expected 17998",
+        "seed": 1658600913
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/1",
+        "body": null,
+        "status": 200,
+        "response": "null",
+        "invariant": "discount",
+        "ok": false,
+        "detail": "expected 1799",
+        "seed": 1658600913
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/1",
+        "body": null,
+        "status": 200,
+        "response": "null",
+        "invariant": "tax",
+        "ok": false,
+        "detail": "expected 1296",
+        "seed": 1658600913
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/1",
+        "body": null,
+        "status": 200,
+        "response": "null",
+        "invariant": "total",
+        "ok": false,
+        "detail": "expected 17495",
+        "seed": 1658600913
+      }
+    ],
+    "log_tail": ""
+  },
+  "deploy": {
+    "id": "gift_cards-5b6811ee",
+    "feature": "gift_cards",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "    # @anchor:cart_total\n    tax_cents = pricing.tax(sub - disc)\n    tot = pricing.total(sub, disc, tax_cents)\n",
+        "new": "    # @anchor:cart_total\n    gift_cents = min(_GIFT_APPLIED.get(cart_id, 0), sub - disc)\n    tax_cents = pricing.tax(sub - disc - gift_cents)\n    tot = max(0, pricing.total(sub, disc, tax_cents) - gift_cents)\n"
+      },
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_GIFT_APPLIED: dict[int, int] = {}\nGIFT_CODES = {\"GIFT10\": 1000, \"GIFT50\": 5000}\n\n\n@app.post(\"/cart/{cart_id}/gift-card\")\ndef apply_gift_card(cart_id: int, body: dict):\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)\n    code = body.get(\"code\")\n    if code not in GIFT_CODES:\n        conn.close()\n        raise HTTPException(status_code=404, detail=\"unknown gift card\")\n    _GIFT_APPLIED[cart_id] = GIFT_CODES[code]\n    view = cart_view(conn, cart_id)\n    conn.close()\n    return view\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/app.py",
+      "line": 139,
+      "operator": "return_none",
+      "before": "    _cart_or_404(conn, cart_id)\n    view = cart_view(conn, cart_id)\n    conn.close()\n    return view\n\n\n@app.post(\"/cart/{cart_id}/checkout\")\n",
+      "after": "    _cart_or_404(conn, cart_id)\n    view = cart_view(conn, cart_id)\n    conn.close()\n    return None\n\n\n@app.post(\"/cart/{cart_id}/checkout\")\n",
+      "edit": {
+        "path": "shop/app.py",
+        "old": "    _cart_or_404(conn, cart_id)\n    view = cart_view(conn, cart_id)\n    conn.close()\n    return view\n\n\n@app.post(\"/cart/{cart_id}/checkout\")\n",
+        "new": "    _cart_or_404(conn, cart_id)\n    view = cart_view(conn, cart_id)\n    conn.close()\n    return None\n\n\n@app.post(\"/cart/{cart_id}/checkout\")\n"
+      },
+      "planted": false
+    },
+    "version_dir": "runs\\tmp\\versions\\inject-gift_cards-5b6811ee-0"
+  },
+  "winner": {
+    "agent": "agent-4",
+    "model": "firerouter",
+    "edits": [
+      {
+        "path": "shop/app.py",
+        "old": "    view = cart_view(conn, cart_id)\n    conn.close()\n    return None\n\n\n@app.post(\"/cart/{cart_id}/checkout\")",
+        "new": "    view = cart_view(conn, cart_id)\n    conn.close()\n    return view\n\n\n@app.post(\"/cart/{cart_id}/checkout\")"
+      }
+    ],
+    "started": 1797784504.0202286,
+    "finished": 1797784505.5909898,
+    "tokens": 100,
+    "error": null
+  },
+  "candidates": [
+    {
+      "agent": "agent-4",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    view = cart_view(conn, cart_id)\n    conn.close()\n    return None\n\n\n@app.post(\"/cart/{cart_id}/checkout\")",
+          "new": "    view = cart_view(conn, cart_id)\n    conn.close()\n    return view\n\n\n@app.post(\"/cart/{cart_id}/checkout\")"
+        }
+      ],
+      "started": 1797784504.0202286,
+      "finished": 1797784505.5909898,
+      "tokens": 100,
+      "error": null
+    },
+    {
+      "agent": "agent-7",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    view = cart_view(conn, cart_id)\n    conn.close()\n    return None\n\n\n@app.post(\"/cart/{cart_id}/checkout\")",
+          "new": "    view = cart_view(conn, cart_id)\n    conn.close()\n    return view\n\n\n@app.post(\"/cart/{cart_id}/checkout\")"
+        }
+      ],
+      "started": 1797784504.0242364,
+      "finished": 1797784505.8765504,
+      "tokens": 100,
+      "error": null
+    },
+    {
+      "agent": "agent-1",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    view = cart_view(conn, cart_id)\n    conn.close()\n    return None\n\n\n@app.post(\"/cart/{cart_id}/checkout\")",
+          "new": "    view = cart_view(conn, cart_id)\n    conn.close()\n    return view\n\n\n@app.post(\"/cart/{cart_id}/checkout\")"
+        }
+      ],
+      "started": 1797784504.0157046,
+      "finished": 1797784505.8785717,
+      "tokens": 100,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-4",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": true,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {},
+      "passed": true,
+      "ms": 4950,
+      "details": {
+        "V2": "6 passed in 1.18s",
+        "V3": "5 samples replayed clean",
+        "V4": "3 passed in 0.72s",
+        "V5": "6 passed in 1.17s",
+        "V1": "edits applied \u00b7 app started"
+      }
+    }
+  ],
+  "timings": {
+    "inject": 4164,
+    "detect": 4246,
+    "first_candidate": 6306,
+    "verified": 11271,
+    "swapped": 11271
+  },
+  "failed_requests": 1,
+  "total_requests": 343,
+  "escalated": false,
+  "memory": [
+    {
+      "incident": "inc-1797532372203-41132d",
+      "feature": "gift_cards",
+      "operator": "return_none",
+      "path": "shop/app.py",
+      "line": "139",
+      "agent": "agent-4",
+      "old": "    view = cart_view(conn, cart_id)\n    conn.close()\n    return None",
+      "new": "    view = cart_view(conn, cart_id)\n    conn.close()\n    return view",
+      "kind": "exact"
+    },
+    {
+      "incident": "inc-1797532386237-5f0104",
+      "feature": "gift_cards",
+      "operator": "return_none",
+      "path": "shop/app.py",
+      "line": "139",
+      "agent": "agent-5",
+      "old": "    view = cart_view(conn, cart_id)\n    conn.close()\n    return None\n\n\n@app.post(\"/cart/{cart_id}/checkout\")",
+      "new": "    view = cart_view(conn, cart_id)\n    conn.close()\n    return view\n\n\n@app.post(\"/cart/{cart_id}/checkout\")",
+      "kind": "exact"
+    },
+    {
+      "incident": "inc-1797531110269-8bf247",
+      "feature": "gift_cards",
+      "operator": "delete_stmt",
+      "path": "shop/app.py",
+      "line": "205",
+      "agent": "agent-6",
+      "old": "    pass\n    view = cart_view(conn, cart_id)",
+      "new": "    _GIFT_APPLIED[cart_id] = GIFT_CODES[code]\n    view = cart_view(conn, cart_id)",
+      "kind": "similar"
+    }
+  ],
+  "models": [
+    "firerouter"
+  ]
+}

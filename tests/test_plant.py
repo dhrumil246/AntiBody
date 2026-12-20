@@ -75,3 +75,13 @@ def test_invisible_planted_bug_is_rejected():
                              lines[n - 1].replace("True", '"yes"'))
     with pytest.raises(NoVisibleMutant, match="didn't notice"):
         asyncio.run(build_planted_deploy(ROOT, "wishlist", edit, "custom", random.Random(3)))
+
+
+def test_rarely_visible_planted_bug_is_rejected():
+    # rating <= 1 only breaks one-star reviews: about 3 traffic passes in 10 see it, far too few
+    # for the detector's three failures a second, so the heal would time out with the bug live
+    edit, _ = plant.site_edit(ROOT, "reviews", next(
+        s["id"] for s in plant.menu(ROOT, "reviews")["sites"]
+        if s["op"] == "flip_compare" and "rating <= 1" in s["after"]))
+    with pytest.raises(NoVisibleMutant, match="only sometimes"):
+        asyncio.run(build_planted_deploy(ROOT, "reviews", edit, "flip_compare", random.Random(3)))

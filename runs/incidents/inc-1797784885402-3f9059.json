@@ -1,0 +1,390 @@
+{
+  "incident": {
+    "id": "inc-1797784885402-3f9059",
+    "deploy_id": "wishlist-6433d0dd",
+    "detected_at": 1797784885.4021919,
+    "samples": [
+      {
+        "journey": "gift_card",
+        "method": "GET",
+        "path": "/cart/43",
+        "body": null,
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "gift_floor",
+        "ok": false,
+        "detail": "total never below 0",
+        "seed": 157522399
+      },
+      {
+        "journey": "gift_card",
+        "method": "GET",
+        "path": "/cart/43",
+        "body": null,
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "tax",
+        "ok": false,
+        "detail": "expected 1216",
+        "seed": 157522399
+      },
+      {
+        "journey": "gift_card",
+        "method": "GET",
+        "path": "/cart/43",
+        "body": null,
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "total",
+        "ok": false,
+        "detail": "expected 16415",
+        "seed": 157522399
+      }
+    ],
+    "log_tail": ""
+  },
+  "deploy": {
+    "id": "wishlist-6433d0dd",
+    "feature": "wishlist",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_WISHLIST: dict[str, list[int]] = {}\n\n\n@app.post(\"/wishlist/{user}\")\ndef add_wishlist(user: str, body: dict):\n    product_id = body.get(\"product_id\")\n    conn = db.connect(db_path())\n    prod = conn.execute(\"SELECT id FROM products WHERE id = ?\", (product_id,)).fetchone()\n    conn.close()\n    if prod is None:\n        raise HTTPException(status_code=404, detail=\"product not found\")\n    ids = _WISHLIST.setdefault(user, [])\n    if product_id not in ids:\n        ids.append(product_id)\n    return ids\n\n\n@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    return _WISHLIST.get(user, [])\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/app.py",
+      "line": 82,
+      "operator": "delete_stmt",
+      "before": "    needle = q.lower()\n",
+      "after": "    pass\n",
+      "edit": {
+        "path": "shop/app.py",
+        "old": "    needle = q.lower()\n",
+        "new": "    pass\n"
+      },
+      "planted": false
+    },
+    "version_dir": "runs\\tmp\\versions\\inject-wishlist-6433d0dd-0"
+  },
+  "winner": null,
+  "candidates": [
+    {
+      "agent": "agent-1",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    conn.close()\n    pass\n    found = [dict(r) for r in rows if needle in r[\"name\"].lower()]",
+          "new": "    conn.close()\n    needle = q.lower()\n    found = [dict(r) for r in rows if needle in r[\"name\"].lower()]"
+        }
+      ],
+      "started": 1797784885.8440669,
+      "finished": 1797784887.380709,
+      "tokens": 93,
+      "error": null
+    },
+    {
+      "agent": "agent-2",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    conn.close()\n    pass\n    found = [dict(r) for r in rows if needle in r[\"name\"].lower()]",
+          "new": "    conn.close()\n    needle = q.lower()\n    found = [dict(r) for r in rows if needle in r[\"name\"].lower()]"
+        }
+      ],
+      "started": 1797784885.8450658,
+      "finished": 1797784887.8117712,
+      "tokens": 93,
+      "error": null
+    },
+    {
+      "agent": "agent-3",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    conn.close()\n    pass\n    found = [dict(r) for r in rows if needle in r[\"name\"].lower()]",
+          "new": "    conn.close()\n    needle = q.lower()\n    found = [dict(r) for r in rows if needle in r[\"name\"].lower()]"
+        }
+      ],
+      "started": 1797784885.846328,
+      "finished": 1797784887.8137686,
+      "tokens": 93,
+      "error": null
+    },
+    {
+      "agent": "agent-8",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    conn.close()\n    pass\n    found = [dict(r) for r in rows if needle in r[\"name\"].lower()]",
+          "new": "    conn.close()\n    needle = q.lower()\n    found = [dict(r) for r in rows if needle in r[\"name\"].lower()]"
+        }
+      ],
+      "started": 1797784885.8538477,
+      "finished": 1797784887.815768,
+      "tokens": 93,
+      "error": null
+    },
+    {
+      "agent": "agent-6",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    conn.close()\n    pass\n    found = [dict(r) for r in rows if needle in r[\"name\"].lower()]",
+          "new": "    conn.close()\n    needle = q.lower()\n    found = [dict(r) for r in rows if needle in r[\"name\"].lower()]"
+        }
+      ],
+      "started": 1797784885.8508482,
+      "finished": 1797784887.8182976,
+      "tokens": 93,
+      "error": null
+    },
+    {
+      "agent": "agent-4",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    conn.close()\n    pass\n    found = [dict(r) for r in rows if needle in r[\"name\"].lower()]",
+          "new": "    conn.close()\n    needle = q.lower()\n    found = [dict(r) for r in rows if needle in r[\"name\"].lower()]"
+        }
+      ],
+      "started": 1797784885.848334,
+      "finished": 1797784888.677979,
+      "tokens": 93,
+      "error": null
+    },
+    {
+      "agent": "agent-5",
+      "model": "firerouter",
+      "edits": [],
+      "started": 1797784885.8498437,
+      "finished": 1797784906.0630608,
+      "tokens": 0,
+      "error": "APITimeoutError: Request timed out."
+    },
+    {
+      "agent": "agent-7",
+      "model": "firerouter",
+      "edits": [],
+      "started": 1797784885.851848,
+      "finished": 1797784906.1221187,
+      "tokens": 0,
+      "error": "APITimeoutError: Request timed out."
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-1",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": false,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {
+        "V3": "no replayed samples"
+      },
+      "passed": false,
+      "ms": 5978,
+      "details": {
+        "V2": "6 passed in 1.14s",
+        "V4": "2 passed in 0.60s",
+        "V5": "6 passed in 1.23s",
+        "V1": "edits applied \u00b7 app started"
+      }
+    },
+    {
+      "agent": "agent-3",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": false,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {
+        "V3": "no replayed samples"
+      },
+      "passed": false,
+      "ms": 6638,
+      "details": {
+        "V2": "6 passed in 0.91s",
+        "V4": "2 passed in 0.27s",
+        "V5": "6 passed in 1.09s",
+        "V1": "edits applied \u00b7 app started"
+      }
+    },
+    {
+      "agent": "agent-2",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": false,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {
+        "V3": "no replayed samples"
+      },
+      "passed": false,
+      "ms": 7433,
+      "details": {
+        "V2": "6 passed in 1.26s",
+        "V4": "2 passed in 0.39s",
+        "V5": "6 passed in 1.08s",
+        "V1": "edits applied \u00b7 app started"
+      }
+    },
+    {
+      "agent": "agent-8",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": false,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {
+        "V3": "no replayed samples"
+      },
+      "passed": false,
+      "ms": 6178,
+      "details": {
+        "V2": "6 passed in 1.08s",
+        "V4": "2 passed in 0.67s",
+        "V5": "6 passed in 1.21s",
+        "V1": "edits applied \u00b7 app started"
+      }
+    },
+    {
+      "agent": "agent-4",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": false,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {
+        "V3": "no replayed samples"
+      },
+      "passed": false,
+      "ms": 6252,
+      "details": {
+        "V2": "6 passed in 0.88s",
+        "V4": "2 passed in 0.24s",
+        "V5": "6 passed in 0.79s",
+        "V1": "edits applied \u00b7 app started"
+      }
+    },
+    {
+      "agent": "agent-6",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": false,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {
+        "V3": "no replayed samples"
+      },
+      "passed": false,
+      "ms": 6126,
+      "details": {
+        "V2": "6 passed in 0.91s",
+        "V4": "2 passed in 0.59s",
+        "V5": "6 passed in 0.83s",
+        "V1": "edits applied \u00b7 app started"
+      }
+    },
+    {
+      "agent": "agent-5",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "APITimeoutError: Request timed out."
+      },
+      "passed": false,
+      "ms": 0,
+      "details": {}
+    },
+    {
+      "agent": "agent-7",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "APITimeoutError: Request timed out."
+      },
+      "passed": false,
+      "ms": 0,
+      "details": {}
+    }
+  ],
+  "timings": {
+    "inject": 4334,
+    "detect": 4361,
+    "first_candidate": 6340,
+    "verified": 25082,
+    "swapped": 25082
+  },
+  "failed_requests": 33,
+  "total_requests": 1115,
+  "escalated": false,
+  "memory": [
+    {
+      "incident": "inc-1797784465119-e7ce3e",
+      "feature": "wishlist",
+      "operator": "delete_stmt",
+      "path": "shop/app.py",
+      "line": "82",
+      "agent": "agent-4",
+      "old": "    conn.close()\n    pass\n    found = [dict(r) for r in rows if needle in r[\"name\"].lower()]",
+      "new": "    conn.close()\n    needle = q.lower()\n    found = [dict(r) for r in rows if needle in r[\"name\"].lower()]",
+      "kind": "exact"
+    },
+    {
+      "incident": "inc-1797531103865-426510",
+      "feature": "wishlist",
+      "operator": "delete_stmt",
+      "path": "shop/app.py",
+      "line": "211",
+      "agent": "agent-8",
+      "old": "@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    pass",
+      "new": "@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    return _WISHLIST.get(user, [])",
+      "kind": "similar"
+    },
+    {
+      "incident": "inc-1797531110269-8bf247",
+      "feature": "gift_cards",
+      "operator": "delete_stmt",
+      "path": "shop/app.py",
+      "line": "205",
+      "agent": "agent-6",
+      "old": "    pass\n    view = cart_view(conn, cart_id)",
+      "new": "    _GIFT_APPLIED[cart_id] = GIFT_CODES[code]\n    view = cart_view(conn, cart_id)",
+      "kind": "similar"
+    }
+  ],
+  "models": [
+    "firerouter"
+  ]
+}

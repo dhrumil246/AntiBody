@@ -1,0 +1,196 @@
+{
+  "incident": {
+    "id": "inc-1797784319327-5334eb",
+    "deploy_id": "gift_cards-26955d81",
+    "detected_at": 1797784319.3278537,
+    "samples": [
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/products",
+        "body": null,
+        "status": 0,
+        "response": "",
+        "invariant": "status",
+        "ok": false,
+        "detail": "no products",
+        "seed": 1043910717
+      },
+      {
+        "journey": "browse_search",
+        "method": "GET",
+        "path": "/products",
+        "body": null,
+        "status": 200,
+        "response": "null",
+        "invariant": "status",
+        "ok": false,
+        "detail": "products listed",
+        "seed": 1932391856
+      }
+    ],
+    "log_tail": ""
+  },
+  "deploy": {
+    "id": "gift_cards-26955d81",
+    "feature": "gift_cards",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "    # @anchor:cart_total\n    tax_cents = pricing.tax(sub - disc)\n    tot = pricing.total(sub, disc, tax_cents)\n",
+        "new": "    # @anchor:cart_total\n    gift_cents = min(_GIFT_APPLIED.get(cart_id, 0), sub - disc)\n    tax_cents = pricing.tax(sub - disc - gift_cents)\n    tot = max(0, pricing.total(sub, disc, tax_cents) - gift_cents)\n"
+      },
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_GIFT_APPLIED: dict[int, int] = {}\nGIFT_CODES = {\"GIFT10\": 1000, \"GIFT50\": 5000}\n\n\n@app.post(\"/cart/{cart_id}/gift-card\")\ndef apply_gift_card(cart_id: int, body: dict):\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)\n    code = body.get(\"code\")\n    if code not in GIFT_CODES:\n        conn.close()\n        raise HTTPException(status_code=404, detail=\"unknown gift card\")\n    _GIFT_APPLIED[cart_id] = GIFT_CODES[code]\n    view = cart_view(conn, cart_id)\n    conn.close()\n    return view\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/app.py",
+      "line": 75,
+      "operator": "delete_stmt",
+      "before": "    return [dict(r) for r in rows]\n",
+      "after": "    pass\n",
+      "edit": {
+        "path": "shop/app.py",
+        "old": "    return [dict(r) for r in rows]\n",
+        "new": "    pass\n"
+      },
+      "planted": false
+    },
+    "version_dir": "runs\\tmp\\versions\\inject-gift_cards-26955d81-0"
+  },
+  "winner": {
+    "agent": "agent-3",
+    "model": "nexus",
+    "edits": [
+      {
+        "path": "shop/app.py",
+        "old": "    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products ORDER BY id\").fetchall()\n    conn.close()\n    pass\n",
+        "new": "    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products ORDER BY id\").fetchall()\n    conn.close()\n    return [dict(r) for r in rows]\n"
+      }
+    ],
+    "started": 1797784319.539979,
+    "finished": 1797784321.4326563,
+    "tokens": 111,
+    "error": null
+  },
+  "candidates": [
+    {
+      "agent": "agent-3",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products ORDER BY id\").fetchall()\n    conn.close()\n    pass\n",
+          "new": "    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products ORDER BY id\").fetchall()\n    conn.close()\n    return [dict(r) for r in rows]\n"
+        }
+      ],
+      "started": 1797784319.539979,
+      "finished": 1797784321.4326563,
+      "tokens": 111,
+      "error": null
+    },
+    {
+      "agent": "agent-8",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products ORDER BY id\").fetchall()\n    conn.close()\n    pass\n",
+          "new": "    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products ORDER BY id\").fetchall()\n    conn.close()\n    return [dict(r) for r in rows]\n"
+        }
+      ],
+      "started": 1797784319.5450735,
+      "finished": 1797784321.6121938,
+      "tokens": 111,
+      "error": null
+    },
+    {
+      "agent": "agent-5",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products ORDER BY id\").fetchall()\n    conn.close()\n    pass\n",
+          "new": "    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products ORDER BY id\").fetchall()\n    conn.close()\n    return [dict(r) for r in rows]\n"
+        }
+      ],
+      "started": 1797784319.5420587,
+      "finished": 1797784321.8106966,
+      "tokens": 111,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-3",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": true,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {},
+      "passed": true,
+      "ms": 4367,
+      "details": {
+        "V2": "6 passed in 1.04s",
+        "V3": "8 samples replayed clean",
+        "V4": "3 passed in 0.65s",
+        "V5": "6 passed in 0.75s",
+        "V1": "edits applied \u00b7 app started"
+      }
+    }
+  ],
+  "timings": {
+    "inject": 2233,
+    "detect": 2330,
+    "first_candidate": 4435,
+    "verified": 8812,
+    "swapped": 8812
+  },
+  "failed_requests": 0,
+  "total_requests": 156,
+  "escalated": false,
+  "memory": [
+    {
+      "incident": "inc-1797531984392-59354f",
+      "feature": "gift_cards",
+      "operator": "delete_stmt",
+      "path": "shop/app.py",
+      "line": "75",
+      "agent": "agent-7",
+      "old": "    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products ORDER BY id\").fetchall()\n    conn.close()\n    pass\n",
+      "new": "    rows = conn.execute(\"SELECT id, name, price_cents, stock FROM products ORDER BY id\").fetchall()\n    conn.close()\n    return [dict(r) for r in rows]\n",
+      "kind": "exact"
+    },
+    {
+      "incident": "inc-1797531103865-426510",
+      "feature": "wishlist",
+      "operator": "delete_stmt",
+      "path": "shop/app.py",
+      "line": "211",
+      "agent": "agent-8",
+      "old": "@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    pass",
+      "new": "@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    return _WISHLIST.get(user, [])",
+      "kind": "similar"
+    },
+    {
+      "incident": "inc-1797531110269-8bf247",
+      "feature": "gift_cards",
+      "operator": "delete_stmt",
+      "path": "shop/app.py",
+      "line": "205",
+      "agent": "agent-6",
+      "old": "    pass\n    view = cart_view(conn, cart_id)",
+      "new": "    _GIFT_APPLIED[cart_id] = GIFT_CODES[code]\n    view = cart_view(conn, cart_id)",
+      "kind": "similar"
+    }
+  ],
+  "models": [
+    "nexus"
+  ]
+}

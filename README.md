@@ -52,19 +52,27 @@ mutation or type your own change, and Antibody ships it in front of live traffic
 ## Headline numbers
 
 Measured on the fast (`nexus`) and standard (`firerouter`) model aliases, 30 seeded incidents
-each on the same deploys (`runs/report/bench.md`):
+each on the same deploys, twice: first on a Mac (`runs/report/bench-macos.md`), then on a
+Windows laptop after fixing a verifier bug that turned most losing lanes away untested
+(`runs/report/bench.md`):
 
-| model | healed | median ms to first candidate | median ms to verified swap | median detect→swap ms | failed / total requests |
-|---|---|---|---|---|---|
-| `nexus` (fast) | 25 / 30 (83%) | 2902 | 4174 | 2622 | 848 / 17,348 |
-| `firerouter` (standard) | 27 / 30 (90%) | 2829 | 4764 | 2969 | 1,503 / 25,717 |
+| run | model | healed | median ms to first candidate | median ms to verified swap | median detect→swap ms | failed / total requests |
+|---|---|---|---|---|---|---|
+| Windows, latest | `nexus` (fast) | 28 / 30 (93%) | 7196 | 12982 | 7078 | 975 / 9,716 |
+| Windows, latest | `firerouter` (standard) | 29 / 30 (97%) | 8162 | 13401 | 7609 | 797 / 9,362 |
+| macOS, earlier | `nexus` (fast) | 25 / 30 (83%) | 2902 | 4174 | 2622 | 848 / 17,348 |
+| macOS, earlier | `firerouter` (standard) | 27 / 30 (90%) | 2829 | 4764 | 2969 | 1,503 / 25,717 |
+
+- The fix raised the heal rate to 57 of 60. Windows starts processes several times more
+  slowly than macOS, and every gate starts Python processes, so the Windows times are longer.
 
 - Times are milliseconds from the start of the break; "detect→swap" subtracts detection time.
 - Unhealed incidents are reported as-is in the table (no rollback-free heal means the proxy
   rolled back to the previous live version).
 - Earlier live run of 5 breaks with the real model: 5/5 healed, median detect→swap 3,193 ms
   (`runs/incidents/`).
-- All 69 saved incidents in `runs/incidents/` replay offline with matching gate results
+- All 136 saved incidents in `runs/incidents/` replay offline with matching gate results (124 healed
+  re-pass all five gates; 12 unhealed have no patch to re-check)
   (`python -m antibody replay runs/incidents/`).
 - The fast model's advantage shows up on long outputs: in the spike it served 212 tok/s vs
   146 tok/s single-call (8 concurrent: 682 vs 748 aggregate tok/s, zero 429s, `runs/spike.md`).

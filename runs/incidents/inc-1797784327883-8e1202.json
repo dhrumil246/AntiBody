@@ -1,0 +1,227 @@
+{
+  "incident": {
+    "id": "inc-1797784327883-8e1202",
+    "deploy_id": "reviews-0787272e",
+    "detected_at": 1797784327.8838937,
+    "samples": [
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/1",
+        "body": null,
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "line_total",
+        "ok": false,
+        "detail": "line_cents == unit_cents * qty",
+        "seed": 717026113
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/1",
+        "body": null,
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "subtotal",
+        "ok": false,
+        "detail": "expected 17998",
+        "seed": 717026113
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/1",
+        "body": null,
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "discount",
+        "ok": false,
+        "detail": "expected 1799",
+        "seed": 717026113
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/1",
+        "body": null,
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "tax",
+        "ok": false,
+        "detail": "expected 1296",
+        "seed": 717026113
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/1",
+        "body": null,
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "total",
+        "ok": false,
+        "detail": "expected 17495",
+        "seed": 717026113
+      }
+    ],
+    "log_tail": ""
+  },
+  "deploy": {
+    "id": "reviews-0787272e",
+    "feature": "reviews",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_REVIEWS: dict[int, list[int]] = {}\n\n\ndef _review_summary(product_id: int) -> dict:\n    ratings = _REVIEWS.get(product_id, [])\n    count = len(ratings)\n    avg = round(sum(ratings) / count, 2) if count else 0.0\n    return {\"count\": count, \"avg\": avg}\n\n\n@app.post(\"/products/{product_id}/reviews\")\ndef add_review(product_id: int, body: dict):\n    rating = body.get(\"rating\")\n    conn = db.connect(db_path())\n    prod = conn.execute(\"SELECT id FROM products WHERE id = ?\", (product_id,)).fetchone()\n    conn.close()\n    if prod is None:\n        raise HTTPException(status_code=404, detail=\"product not found\")\n    if not isinstance(rating, int) or isinstance(rating, bool) or rating < 1 or rating > 5:\n        raise HTTPException(status_code=400, detail=\"rating must be 1..5\")\n    _REVIEWS.setdefault(product_id, []).append(rating)\n    return _review_summary(product_id)\n\n\n@app.get(\"/products/{product_id}/reviews\")\ndef get_reviews(product_id: int):\n    return _review_summary(product_id)\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/app.py",
+      "line": 92,
+      "operator": "delete_stmt",
+      "before": "    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n    conn.commit()\n    cart_id = cur.lastrowid\n",
+      "after": "    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n    pass\n    cart_id = cur.lastrowid\n",
+      "edit": {
+        "path": "shop/app.py",
+        "old": "    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n    conn.commit()\n    cart_id = cur.lastrowid\n",
+        "new": "    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n    pass\n    cart_id = cur.lastrowid\n"
+      },
+      "planted": false
+    },
+    "version_dir": "runs\\tmp\\versions\\inject-reviews-0787272e-0"
+  },
+  "winner": {
+    "agent": "agent-8",
+    "model": "nexus",
+    "edits": [
+      {
+        "path": "shop/app.py",
+        "old": "    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n    pass\n    cart_id = cur.lastrowid\n    conn.close()",
+        "new": "    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n    conn.commit()\n    cart_id = cur.lastrowid\n    conn.close()"
+      }
+    ],
+    "started": 1797784328.0882103,
+    "finished": 1797784329.4420304,
+    "tokens": 91,
+    "error": null
+  },
+  "candidates": [
+    {
+      "agent": "agent-8",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n    pass\n    cart_id = cur.lastrowid\n    conn.close()",
+          "new": "    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n    conn.commit()\n    cart_id = cur.lastrowid\n    conn.close()"
+        }
+      ],
+      "started": 1797784328.0882103,
+      "finished": 1797784329.4420304,
+      "tokens": 91,
+      "error": null
+    },
+    {
+      "agent": "agent-4",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n    pass\n    cart_id = cur.lastrowid\n    conn.close()",
+          "new": "    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n    conn.commit()\n    cart_id = cur.lastrowid\n    conn.close()"
+        }
+      ],
+      "started": 1797784328.0841348,
+      "finished": 1797784329.6133163,
+      "tokens": 91,
+      "error": null
+    },
+    {
+      "agent": "agent-2",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n    pass\n    cart_id = cur.lastrowid\n    conn.close()",
+          "new": "    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n    conn.commit()\n    cart_id = cur.lastrowid\n    conn.close()"
+        }
+      ],
+      "started": 1797784328.081105,
+      "finished": 1797784329.8102396,
+      "tokens": 91,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-8",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": true,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {},
+      "passed": true,
+      "ms": 4958,
+      "details": {
+        "V2": "6 passed in 1.13s",
+        "V3": "5 samples replayed clean",
+        "V4": "3 passed in 0.60s",
+        "V5": "6 passed in 0.76s",
+        "V1": "edits applied \u00b7 app started"
+      }
+    }
+  ],
+  "timings": {
+    "inject": 2033,
+    "detect": 2066,
+    "first_candidate": 3624,
+    "verified": 8599,
+    "swapped": 8599
+  },
+  "failed_requests": 0,
+  "total_requests": 423,
+  "escalated": false,
+  "memory": [
+    {
+      "incident": "inc-1797532195490-76ac92",
+      "feature": "reviews",
+      "operator": "delete_stmt",
+      "path": "shop/app.py",
+      "line": "92",
+      "agent": "agent-5",
+      "old": "    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n    pass\n    cart_id = cur.lastrowid\n    conn.close()",
+      "new": "    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n    conn.commit()\n    cart_id = cur.lastrowid\n    conn.close()",
+      "kind": "exact"
+    },
+    {
+      "incident": "inc-1797531103865-426510",
+      "feature": "wishlist",
+      "operator": "delete_stmt",
+      "path": "shop/app.py",
+      "line": "211",
+      "agent": "agent-8",
+      "old": "@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    pass",
+      "new": "@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    return _WISHLIST.get(user, [])",
+      "kind": "similar"
+    },
+    {
+      "incident": "inc-1797531110269-8bf247",
+      "feature": "gift_cards",
+      "operator": "delete_stmt",
+      "path": "shop/app.py",
+      "line": "205",
+      "agent": "agent-6",
+      "old": "    pass\n    view = cart_view(conn, cart_id)",
+      "new": "    _GIFT_APPLIED[cart_id] = GIFT_CODES[code]\n    view = cart_view(conn, cart_id)",
+      "kind": "similar"
+    }
+  ],
+  "models": [
+    "nexus"
+  ]
+}

@@ -285,7 +285,9 @@ class Antibody:
                 self.detector.reset()
                 self.detector.deploy_id = ""
                 self._incident_fut = None
-                raise
+                raise TimeoutError(
+                    f"live traffic never failed often enough to fire the detector in "
+                    f"{DETECT_TIMEOUT:.0f} s, so traffic went back to the last good app") from None
             detect_ms = int((t_detect - t0) * 1000)
             self._emit("detected", incident=incident.id, ms=detect_ms,
                        samples=[{"journey": s.journey, "method": s.method, "path": s.path,

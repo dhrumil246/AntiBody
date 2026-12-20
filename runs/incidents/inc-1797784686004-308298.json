@@ -1,0 +1,227 @@
+{
+  "incident": {
+    "id": "inc-1797784686004-308298",
+    "deploy_id": "wishlist-965e74f6",
+    "detected_at": 1797784686.004151,
+    "samples": [
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/139",
+        "body": null,
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "line_total",
+        "ok": false,
+        "detail": "line_cents == unit_cents * qty",
+        "seed": 1868634071
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/139",
+        "body": null,
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "subtotal",
+        "ok": false,
+        "detail": "expected 21998",
+        "seed": 1868634071
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/139",
+        "body": null,
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "discount",
+        "ok": false,
+        "detail": "expected 2199",
+        "seed": 1868634071
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/139",
+        "body": null,
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "tax",
+        "ok": false,
+        "detail": "expected 1584",
+        "seed": 1868634071
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/139",
+        "body": null,
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "total",
+        "ok": false,
+        "detail": "expected 21383",
+        "seed": 1868634071
+      }
+    ],
+    "log_tail": ""
+  },
+  "deploy": {
+    "id": "wishlist-965e74f6",
+    "feature": "wishlist",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_WISHLIST: dict[str, list[int]] = {}\n\n\n@app.post(\"/wishlist/{user}\")\ndef add_wishlist(user: str, body: dict):\n    product_id = body.get(\"product_id\")\n    conn = db.connect(db_path())\n    prod = conn.execute(\"SELECT id FROM products WHERE id = ?\", (product_id,)).fetchone()\n    conn.close()\n    if prod is None:\n        raise HTTPException(status_code=404, detail=\"product not found\")\n    ids = _WISHLIST.setdefault(user, [])\n    if product_id not in ids:\n        ids.append(product_id)\n    return ids\n\n\n@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    return _WISHLIST.get(user, [])\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/pricing.py",
+      "line": 12,
+      "operator": "return_none",
+      "before": "    return 0\n",
+      "after": "    return None\n",
+      "edit": {
+        "path": "shop/pricing.py",
+        "old": "    return 0\n",
+        "new": "    return None\n"
+      },
+      "planted": false
+    },
+    "version_dir": "runs\\tmp\\versions\\inject-wishlist-965e74f6-0"
+  },
+  "winner": {
+    "agent": "agent-1",
+    "model": "firerouter",
+    "edits": [
+      {
+        "path": "shop/pricing.py",
+        "old": "    return None",
+        "new": "    return 0"
+      }
+    ],
+    "started": 1797784686.4423857,
+    "finished": 1797784687.7603085,
+    "tokens": 34,
+    "error": null
+  },
+  "candidates": [
+    {
+      "agent": "agent-1",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/pricing.py",
+          "old": "    return None",
+          "new": "    return 0"
+        }
+      ],
+      "started": 1797784686.4423857,
+      "finished": 1797784687.7603085,
+      "tokens": 34,
+      "error": null
+    },
+    {
+      "agent": "agent-5",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/pricing.py",
+          "old": "    return None",
+          "new": "    return 0"
+        }
+      ],
+      "started": 1797784686.447433,
+      "finished": 1797784688.0359292,
+      "tokens": 34,
+      "error": null
+    },
+    {
+      "agent": "agent-7",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/pricing.py",
+          "old": "    return None",
+          "new": "    return 0"
+        }
+      ],
+      "started": 1797784686.45042,
+      "finished": 1797784688.036935,
+      "tokens": 34,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-1",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": true,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {},
+      "passed": true,
+      "ms": 4600,
+      "details": {
+        "V2": "6 passed in 0.73s",
+        "V3": "5 samples replayed clean",
+        "V4": "2 passed in 0.50s",
+        "V5": "6 passed in 0.87s",
+        "V1": "edits applied \u00b7 app started"
+      }
+    }
+  ],
+  "timings": {
+    "inject": 8840,
+    "detect": 8860,
+    "first_candidate": 10616,
+    "verified": 15226,
+    "swapped": 15226
+  },
+  "failed_requests": 7,
+  "total_requests": 158,
+  "escalated": false,
+  "memory": [
+    {
+      "incident": "inc-1797531969369-873ecd",
+      "feature": "wishlist",
+      "operator": "return_none",
+      "path": "shop/pricing.py",
+      "line": "12",
+      "agent": "agent-5",
+      "old": "    return None",
+      "new": "    return 0",
+      "kind": "exact"
+    },
+    {
+      "incident": "inc-1797531110269-8bf247",
+      "feature": "gift_cards",
+      "operator": "delete_stmt",
+      "path": "shop/app.py",
+      "line": "205",
+      "agent": "agent-6",
+      "old": "    pass\n    view = cart_view(conn, cart_id)",
+      "new": "    _GIFT_APPLIED[cart_id] = GIFT_CODES[code]\n    view = cart_view(conn, cart_id)",
+      "kind": "similar"
+    },
+    {
+      "incident": "inc-1797531119819-8b8378",
+      "feature": "gift_cards",
+      "operator": "drop_none_check",
+      "path": "shop/app.py",
+      "line": "106",
+      "agent": "agent-6",
+      "old": "    if prod is not None:\n        conn.close()\n        raise HTTPException(status_code=404, detail=\"product not found\")",
+      "new": "    if prod is None:\n        conn.close()\n        raise HTTPException(status_code=404, detail=\"product not found\")",
+      "kind": "similar"
+    }
+  ],
+  "models": [
+    "firerouter"
+  ]
+}

@@ -3,7 +3,7 @@ import json
 import random
 from pathlib import Path
 
-from antibody import evidence
+from antibody import evidence, postmortem
 from antibody.heal import Antibody
 from antibody.inject import build_deploy, list_features
 from antibody.llm import FakeLLM
@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def test_heal_e2e_with_fake_llm(tmp_path, monkeypatch):
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("BACKUP_API_KEY", raising=False)
     seed = 1
     rng = random.Random(seed)
     feature = rng.choice(list_features(ROOT / "deploys"))
@@ -51,7 +51,7 @@ def test_heal_e2e_with_fake_llm(tmp_path, monkeypatch):
 
 
 def test_no_fix_rolls_back_and_marks_unhealed(tmp_path, monkeypatch):
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("BACKUP_API_KEY", raising=False)
     noop = json.dumps({"edits": [{
         "path": "shop/pricing.py", "old": "def line_cents", "new": "def line_cents"}]})
     llm = FakeLLM([noop, noop])
@@ -70,3 +70,27 @@ def test_no_fix_rolls_back_and_marks_unhealed(tmp_path, monkeypatch):
     assert res.winner is None
     assert res.escalated is False
     assert after == prev
+
+
+def test_backup_model_gets_one_try_when_the_swarm_fails(tmp_path, monkeypatch):
+    monkeypatch.setenv("BACKUP_API_KEY", "test")
+    monkeypatch.setenv("BACKUP_MODEL", "")  # left blank in .env: the default is used
+    rng = random.Random(1)
+    preview = asyncio.run(build_deploy(ROOT, rng.choice(list_features(ROOT / "deploys")), rng))
+    edit = preview.mutant.edit
+    fix = json.dumps({"edits": [{"path": preview.mutant.path, "old": edit.new, "new": edit.old}]})
+    llm = FakeLLM(["no idea", "no idea", fix])
+    ab = Antibody(ROOT, "fake-model", 2, llm=llm, incidents_dir=tmp_path / "incidents")
+
+    async def go():
+        await ab.up()
+        try:
+            return await ab.break_once(random.Random(1))
+        finally:
+            await ab.close()
+
+    res = asyncio.run(go())
+    assert res.escalated and res.winner.agent == "escalation"
+    assert res.winner.model == "openai/gpt-oss-120b"
+    assert [c["backup"] for c in llm.calls] == [False, False, True]
+    assert "backup model `openai/gpt-oss-120b`" in postmortem.render(res, "x")

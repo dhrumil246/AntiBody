@@ -1,7 +1,6 @@
 """Heal orchestrator: deploy a broken build, detect, swarm, verify, swap, log evidence."""
 import asyncio
 import difflib
-import os
 import random
 import sqlite3
 import time
@@ -327,20 +326,20 @@ class Antibody:
             escalated = False
 
             if winner is None:
-                key = os.environ.get("ANTHROPIC_API_KEY")
-                if key:
+                model = llm_mod.backup_model()
+                if model:
                     escalated = True
                     system, user = build_prompt(incident, source, STRATEGIES[0], memories)
                     started = time.time()
                     try:
                         text, tokens, _ = await self.llm.complete(
-                            "auto", system, user, extra_headers={"x-anthropic-api-key": key})
-                        esc = Candidate(agent="escalation", model="auto", edits=parse_edits(text),
+                            model, system, user, backup=True, timeout=60.0)
+                        esc = Candidate(agent="escalation", model=model, edits=parse_edits(text),
                                         started=started, finished=time.time(), tokens=tokens,
                                         error=None)
                     except Exception as e:  # noqa: BLE001
                         reason = e.reason if isinstance(e, EditError) else f"{type(e).__name__}: {str(e)[:200]}"
-                        esc = Candidate(agent="escalation", model="auto", edits=[], started=started,
+                        esc = Candidate(agent="escalation", model=model, edits=[], started=started,
                                         finished=time.time(), tokens=0, error=reason)
                     candidates.append(esc)
                     rep = await gauntlet(deploy.version_dir, deploy, incident, esc,

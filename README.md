@@ -160,7 +160,7 @@ traffic generator ──► proxy :8100 ──► live app :8101 (base) / :8102 
 7. **Verifier** (`antibody/verify.py`): gates V1–V5, up to 3 candidates verified concurrently,
    first to pass wins.
 8. **Orchestrator** (`antibody/heal.py`): deploy, detect, swarm, verify, swap or roll back,
-   escalation via Nexus Auto (`model="auto"`, when `ANTHROPIC_API_KEY` is set), evidence log.
+   escalation to a backup model on Groq (when `BACKUP_API_KEY` is set), evidence log.
 9. **Frontend** (`frontend/` React app, built to `antibody/static/`; API in `antibody/server.py`):
    landing page (Lenis smooth scroll), live Incident Theater (code surgery, 3D immune scene,
    traffic pulse, customer phone, swarm lanes, V1–V5 gates, hot-swap routing, outcome,
@@ -198,7 +198,7 @@ The Fireworks key used is scoped to the Nexus router aliases:
 
 - swarm (fast): `nexus` → served as `deepseek-v4p1-flash-1214-ultrafast`
 - comparison (standard): `firerouter` → served as `deepseek-v4p1-flash-1214`
-- escalation: `auto` (Nexus Auto)
+- escalation (optional): `openai/gpt-oss-120b` on Groq, or any OpenAI-compatible service
 
 The ultra-fast model reasons by default; the client sends `thinking: {"type": "disabled"}` for
 swarm calls (see `runs/spike.md`).
@@ -209,7 +209,6 @@ swarm calls (see `runs/spike.md`).
   commit made from those sessions.
 - The swarm runs on Fireworks' ultra-fast open model through the Fireworks key tied to the
   builder's Nexus account.
-- Escalation uses Nexus Auto (`model="auto"`) with the builder's own Anthropic key when set.
 
 ## Evidence and trust
 

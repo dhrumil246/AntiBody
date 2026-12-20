@@ -36,8 +36,8 @@ traffic generator ──► proxy :8100 ──► live app :8101 (base) / :8102 
   Output contract: `{"edits":[{"path","old","new"}]}`; code applies the edits and builds the diff.
 - **`antibody/verify.py`** — the gauntlet (below).
 - **`antibody/heal.py`** — orchestrator: deploy, detect, swarm, verify, swap or roll back,
-  optional escalation through Nexus Auto (`model="auto"` with the builder's Anthropic key when
-  `ANTHROPIC_API_KEY` is set), evidence log, dashboard events.
+  optional escalation to a backup model (`openai/gpt-oss-120b` on Groq by default, when
+  `BACKUP_API_KEY` is set), evidence log, dashboard events.
 - **`antibody/server.py` + `frontend/`** (built to `antibody/static/`) — React Incident Theater
   on :8000: hero, live theater, offline replay browser (`?replay=<id>`), demo mode (`?demo=1`).
   SSE events carry candidate diffs, gate reasons and brief failing samples so the UI can stream
@@ -67,7 +67,7 @@ The Nexus-plan Fireworks key only accepts the router aliases:
 |---|---|---|
 | swarm (fast) | `nexus` | `deepseek-v4p1-flash-1214-ultrafast` (served id `deepseek-v4p1-flash-1214-ultrafast`) |
 | comparison (slow) | `firerouter` | `deepseek-v4p1-flash-1214` |
-| escalation | `auto` | routed by Nexus Auto |
+| escalation | `BACKUP_MODEL` | `openai/gpt-oss-120b` on Groq by default, with its own key |
 
 Note: the exact served model ids are recorded from API responses; the aliases are what the key
 accepts. Direct `accounts/fireworks/...` ids return 403 on this plan.

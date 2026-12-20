@@ -43,12 +43,12 @@ def _make_evidence(tmp: Path) -> Path:
 @pytest.fixture(scope="module")
 def evidence_file(tmp_path_factory):
     tmp = tmp_path_factory.mktemp("ev")
-    old = os.environ.pop("ANTHROPIC_API_KEY", None)
+    old = os.environ.pop("BACKUP_API_KEY", None)
     try:
         return _make_evidence(tmp)
     finally:
         if old is not None:
-            os.environ["ANTHROPIC_API_KEY"] = old
+            os.environ["BACKUP_API_KEY"] = old
 
 
 def test_replay_matches_saved_evidence(evidence_file):

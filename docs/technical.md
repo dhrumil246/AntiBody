@@ -38,7 +38,10 @@ traffic generator ──► proxy :8100 ──► live app :8101 (base) / :8102 
 - **`antibody/heal.py`** — orchestrator: deploy, detect, swarm, verify, swap or roll back,
   optional escalation through Nexus Auto (`model="auto"` with the builder's Anthropic key when
   `ANTHROPIC_API_KEY` is set), evidence log, dashboard events.
-- **`antibody/server.py` + `antibody/static/index.html`** — dashboard on :8000.
+- **`antibody/server.py` + `frontend/`** (built to `antibody/static/`) — React Incident Theater
+  on :8000: hero, live theater, offline replay browser (`?replay=<id>`), demo mode (`?demo=1`).
+  SSE events carry candidate diffs, gate reasons and brief failing samples so the UI can stream
+  the swarm and gates as they happen.
 - **`antibody/evidence.py` / `antibody/bench.py`** — evidence save/load/replay and the
   fast-vs-slow benchmark.
 

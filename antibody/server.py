@@ -7,7 +7,8 @@ import time
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 
 from antibody import evidence
 from antibody.inject import load_feature
@@ -48,13 +49,22 @@ def create_app(antibody, incidents_dir: Path | None = None, base: Path | None = 
     inc_dir = Path(incidents_dir) if incidents_dir else antibody.incidents_dir
     base_dir = Path(base) if base else antibody.base
 
+    assets = STATIC / "assets"
+    if assets.is_dir():
+        app.mount("/assets", StaticFiles(directory=assets), name="assets")
+
+    @app.get("/favicon.svg")
+    def favicon():
+        return FileResponse(STATIC / "favicon.svg")
+
     @app.get("/", response_class=HTMLResponse)
     def index():
         return HTMLResponse(
             (STATIC / "index.html").read_text(),
             headers={"Content-Security-Policy":
-                     "default-src 'self'; script-src 'self' 'unsafe-inline'; "
-                     "style-src 'self' 'unsafe-inline'; connect-src 'self'"},
+                     "default-src 'self'; script-src 'self'; "
+                     "style-src 'self' 'unsafe-inline'; connect-src 'self'; "
+                     "img-src 'self' data:; font-src 'self' data:"},
         )
 
     @app.get("/events")

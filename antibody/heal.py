@@ -1,5 +1,6 @@
 """Heal orchestrator: deploy a broken build, detect, swarm, verify, swap, log evidence."""
 import asyncio
+import difflib
 import os
 import random
 import time
@@ -23,6 +24,15 @@ BASE_PORT = 8101
 BROKEN_PORT = 8102
 ESCALATION_PORT = 8115
 DETECT_TIMEOUT = 20.0
+
+
+def _edits_diff(edits) -> str:
+    parts = []
+    for e in edits:
+        parts.append("".join(difflib.unified_diff(
+            e.old.splitlines(keepends=True), e.new.splitlines(keepends=True),
+            fromfile=f"a/{e.path}", tofile=f"b/{e.path}")))
+    return "".join(parts)
 
 
 class Antibody:
@@ -100,6 +110,7 @@ class Antibody:
         try:
             feature = rng.choice(list_features(self.base / "deploys"))
             deploy = await build_deploy(self.base, feature, rng)
+            title = load_feature(deploy.feature, self.base / "deploys")[0]
             # Every deploy is built from base: the previous heal is replaced, never stacked.
             # ponytail: one live app at a time; concurrent tenants would need per-customer versions.
             if self._broken_proc is not None:
@@ -115,7 +126,8 @@ class Antibody:
             self.proxy.set_upstream(BROKEN_PORT)
             t_swap = time.time()
             inject_ms = int((t_swap - t0) * 1000)
-            self._emit("injected", feature=feature, deploy_id=deploy.id, ms=inject_ms, n=self.n)
+            self._emit("injected", feature=feature, feature_title=title, deploy_id=deploy.id,
+                       ms=inject_ms, n=self.n)
 
             self.detector.reset()
             self.detector.deploy_id = deploy.id
@@ -132,7 +144,11 @@ class Antibody:
                 self._incident_fut = None
                 raise
             detect_ms = int((t_detect - t0) * 1000)
-            self._emit("detected", incident=incident.id, ms=detect_ms)
+            self._emit("detected", incident=incident.id, ms=detect_ms,
+                       samples=[{"journey": s.journey, "method": s.method, "path": s.path,
+                                 "status": s.status, "invariant": s.invariant,
+                                 "detail": s.detail, "response": (s.response or "")[:300]}
+                                for s in incident.samples[:8]])
 
             source = {f"shop/{p.name}": p.read_text()
                       for p in sorted((deploy.version_dir / "shop").glob("*.py"))}
@@ -149,6 +165,7 @@ class Antibody:
                     tok_s = round(c.tokens / max(c.finished - c.started, 1e-3), 1)
                     self._emit("candidate", agent=c.agent, tokens=c.tokens, tok_s=tok_s,
                                edits=len(c.edits), error=c.error,
+                               diff=_edits_diff(c.edits) if c.error is None else "",
                                ms=int((now - t0) * 1000))
                     candidates.append(c)
                     yield c
@@ -157,6 +174,7 @@ class Antibody:
                 deploy.version_dir, deploy, incident, wrapped())
             for rep in reports:
                 self._emit("gates", agent=rep.agent, gates=rep.gates, passed=rep.passed,
+                           reasons={k: str(v)[:240] for k, v in rep.reasons.items()},
                            ms=int((time.time() - t0) * 1000))
             t_verified = time.time()
             escalated = False
@@ -194,7 +212,6 @@ class Antibody:
                 "swapped": 0,
             }
 
-            title = load_feature(deploy.feature, self.base / "deploys")[0]
             if winner is not None:
                 self.proxy.set_upstream(winner_port)
                 t_swapped = time.time()

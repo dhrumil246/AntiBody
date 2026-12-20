@@ -2,6 +2,10 @@
 
 > For solo devs with no on-call team: inject real bugs into a live app and watch a swarm of ultra-fast agents find, patch and verify each fix in seconds, without a rollback.
 
+![Antibody demo mode — a real saved incident replaying with captions](docs/screenshots/demo.gif)
+
+**180-char pitch:** Antibody is an immune system for solo devs' deploys: it catches bugs from live traffic, has 8 fast agents patch them, proves the fix through 5 gates, and hot-swaps in ~2.6s.
+
 ## Who it's for
 
 A solo developer or a 2–3 person startup that ships a deploy at night. A new feature goes live
@@ -49,6 +53,24 @@ python -m antibody up
 
 Open http://localhost:8000 and press **Break My App**.
 
+- `/` — hero: the promise, live traffic, one button.
+- `/?view=live` — the command center: traffic chart, "what users saw", 8 swarm lanes racing with streaming diffs, V1–V5 gates, hot-swap routing, winning diff, and a slow-motion replay of the last heal.
+- `/?replay=<incident-id>` (or **Replays**) — replay any saved incident from `runs/incidents/` offline, no API key needed, with play/pause/scrub and 0.25×–2× speed.
+- `/?demo=1` — kiosk/judge mode: auto-plays a scripted slow-motion incident and the proof numbers, offline.
+
+![Antibody command center showing a healed incident](docs/screenshots/theater.png)
+
+The dashboard is a React + Vite + Tailwind single-page app in `frontend/`, built into
+`antibody/static/` (committed, so `python -m antibody up` needs no Node). To change the UI:
+
+```bash
+cd frontend
+npm install
+npm run dev      # hot-reload on :5173, proxied to the backend on :8000
+npm run build    # writes the bundle to antibody/static/
+npm test         # vitest: replay timeline + diff parsing
+```
+
 ```bash
 # benchmark: same seeded deploys on both models, writes runs/report/bench.md
 python -m antibody bench --n 30 --seed 1 --models nexus,firerouter
@@ -59,6 +81,7 @@ python -m antibody replay runs/incidents/
 # tests
 pytest
 pytest shop_tests/public shop_tests/heldout
+(cd frontend && npm test)
 ```
 
 ## Architecture
@@ -94,8 +117,10 @@ traffic generator ──► proxy :8100 ──► live app :8101 (base) / :8102 
    first to pass wins.
 8. **Orchestrator** (`antibody/heal.py`): deploy, detect, swarm, verify, swap or roll back,
    escalation via Nexus Auto (`model="auto"`, when `ANTHROPIC_API_KEY` is set), evidence log.
-9. **Dashboard** (`antibody/server.py` + `antibody/static/index.html`): live traffic, Break
-   button, timeline, swarm lanes, winning diff, running totals.
+9. **Frontend** (`frontend/` React app, built to `antibody/static/`; API in `antibody/server.py`):
+   hero, live Incident Theater (traffic chart, what users saw, swarm lanes with streaming
+   candidate diffs, V1–V5 gates, hot-swap traffic routing, winning diff, slow-motion replay),
+   offline replay browser over saved evidence, and `?demo=1` kiosk mode.
 10. **Replay + benchmark** (`antibody/evidence.py`, `antibody/bench.py`).
 
 ### The five gates

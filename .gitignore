@@ -6,3 +6,7 @@ __pycache__/
 runs/tmp/
 docs/superpowers/
 docs/video-script.md
+frontend/node_modules/
+frontend/dist/
+brag-output/
+POLISH_AND_REFINEMENTS.md

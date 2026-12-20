@@ -238,7 +238,7 @@ class Antibody:
                     await self._broken_proc.stop()
                     self._broken_proc = None
                 self._emit("unhealed", ms=int((t_swapped - t0) * 1000), incident=incident.id,
-                           feature=deploy.feature, feature_title=title)
+                           feature=deploy.feature, feature_title=title, timings=dict(timings))
 
             timings["swapped"] = int((t_swapped - t0) * 1000)
             total, failed = self.proxy.since(t_swap)

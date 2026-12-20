@@ -4,18 +4,16 @@ import os
 import time
 from pathlib import Path
 
-from dotenv import load_dotenv
+from antibody import settings
 
-load_dotenv()
-
-BASE_URL = "https://api.fireworks.ai/inference/v1"
+BASE_URL = settings.AI_URL
 # Second try when no agent finds a fix: any OpenAI-compatible service, Groq unless set otherwise.
 BACKUP_URL = "https://api.groq.com/openai/v1"
 BACKUP_MODEL = "openai/gpt-oss-120b"
 # Groq's free plan counts the prompt plus this against a small limit per minute.
 BACKUP_MAX_TOKENS = 2048
 CALLS_LOG = Path("runs/llm_calls.jsonl")
-MAX_TOKENS = 4096
+MAX_TOKENS = settings.MAX_TOKENS
 # The ultra-fast model thinks by default (thousands of reasoning tokens, several seconds).
 # Disabling thinking cuts a call to ~1.5 s with zero reasoning tokens and a clean JSON reply.
 DISABLE_THINKING = os.environ.get("ANTIBODY_DISABLE_THINKING", "1") == "1"
@@ -70,6 +68,50 @@ async def complete(model: str, system: str, user: str, *, backup: bool = False,
     return text, tokens, secs
 
 
+class NotJson(ValueError):
+    """The reply started as prose, or did not start in time."""
+
+
+async def complete_json(model: str, system: str, user: str, *, timeout: float = settings.REPLY_S,
+                        first: float = settings.FIRST_WORD_S) -> str:
+    """A reply that must be one JSON object, given up as soon as it can't be.
+
+    Even with thinking off, the fast model sometimes thinks aloud until it runs out of tokens
+    (30 s, no answer), or waits in a queue. Asking again takes about 2 s."""
+    from openai import AsyncOpenAI
+
+    t0 = time.perf_counter()
+    text, tokens = "", 0
+    client = AsyncOpenAI(base_url=BASE_URL, api_key=os.environ.get("FIREWORKS_API_KEY", ""),
+                         timeout=timeout, max_retries=0)
+    try:
+        async with client, asyncio.timeout(first) as limit:
+            stream = await client.chat.completions.create(
+                model=model, max_tokens=MAX_TOKENS, temperature=0.3, stream=True,
+                stream_options={"include_usage": True},
+                messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
+                extra_body={"thinking": {"type": "disabled"}} if DISABLE_THINKING else {})
+            async with stream:
+                async for chunk in stream:
+                    tokens = chunk.usage.completion_tokens if chunk.usage else tokens
+                    if not chunk.choices:
+                        continue
+                    delta = chunk.choices[0].delta
+                    if not text.strip():
+                        text = ""
+                    text += delta.content or ""
+                    start = text.strip()
+                    if (start and start[0] not in "{`") or getattr(delta, "reasoning_content", None):
+                        raise NotJson("The reply was not in the expected format.")
+                    if start:
+                        limit.reschedule(asyncio.get_running_loop().time()
+                                         + max(0.0, timeout - (time.perf_counter() - t0)))
+    except TimeoutError:
+        raise NotJson("The model took too long to answer.") from None
+    _record(model, tokens, time.perf_counter() - t0)
+    return text
+
+
 class FakeLLM:
     """Test double. replies: list of str | Exception | callable(system, user) | (reply, delay)."""
 
@@ -77,6 +119,9 @@ class FakeLLM:
         self.replies = list(replies or [])
         self.delay = delay
         self.calls: list[dict] = []
+
+    async def complete_json(self, model: str, system: str, user: str, **_) -> str:
+        return (await self.complete(model, system, user))[0]
 
     async def complete(self, model: str, system: str, user: str, *,
                        backup: bool = False, timeout: float = 20.0):

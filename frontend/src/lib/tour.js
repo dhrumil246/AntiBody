@@ -6,19 +6,19 @@ export const TOUR = [
     text: 'Antibody finds bugs, writes fixes and tests them before anyone uses them. This short tour shows you where everything is.',
   },
   {
-    view: 'home',
+    view: 'shop',
     target: 'break',
     title: 'Break the demo shop',
-    text: 'This puts a real bug into a small demo shop. You then watch eight AI agents race to fix it while customers keep shopping.',
+    text: 'This puts a real bug into a small demo shop. You then watch a team of AI agents race to fix it while customers keep shopping.',
   },
   {
-    view: 'home',
+    view: 'shop',
     target: 'plant',
     title: 'Choose the bug yourself',
     text: "Pick a line of the shop's code and break it your own way. The agents are never told what you changed.",
   },
   {
-    view: 'home',
+    view: 'shop',
     target: 'replays',
     title: 'Watch a saved run',
     text: 'Every past break is saved here. Play one back step by step, even without an AI key.',
@@ -38,8 +38,8 @@ export const TOUR = [
   {
     view: 'workspaces',
     target: 'check',
-    title: 'Check new work',
-    text: 'After you push new code to GitHub, press this. Antibody reviews what changed, tests each fix on a copy, and shows you the ones that hold up. You can then open a pull request for a fix with one click.',
+    title: 'Check a project',
+    text: 'Choose what to read: only new work, the entire repo, or the last few commits. Antibody tests each fix on a copy, and shows you the ones that hold up. You can then open a pull request for a fix with one click.',
   },
   {
     view: 'workspaces',

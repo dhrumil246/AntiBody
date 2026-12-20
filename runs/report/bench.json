@@ -1,4 +1,6 @@
 {
+  "platform": "Windows",
+  "note": "latest, after a fix to the verifier",
   "n": 30,
   "seed": 1,
   "rows": [

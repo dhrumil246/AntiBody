@@ -22,7 +22,7 @@ class _NoCookies(CookieJar):
 class Proxy:
     """Reverse proxy on its own port that forwards to a swappable upstream port."""
 
-    def __init__(self, port: int = 8100, upstream_port: int = 8101, timeout: float = 5.0):
+    def __init__(self, port: int, upstream_port: int, timeout: float = 5.0):
         self.port = port
         self.upstream_port = upstream_port
         self._events: list[tuple[float, bool]] = []

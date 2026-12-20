@@ -92,7 +92,7 @@ python -m antibody up
 
 On Windows (PowerShell): `copy .env.example .env`, then run `.venv\Scripts\python -m antibody up`.
 
-Open http://localhost:8000 and press **Break My App**. Without a Fireworks key the app still
+Open http://localhost:8000, choose **Try the demo shop** and press **Break My App**. Without a Fireworks key the app still
 runs, but the swarm cannot write patches, so every break rolls back; the replays and
 `/?demo=1` need no key.
 
@@ -198,7 +198,32 @@ status code, deleted statement.
 
 Not covered: memory leaks, performance regressions, infrastructure failures, config or
 dependency breakage. Also out of scope: production hardening, auth, multi-tenancy, a real
-deploy pipeline, languages other than Python.
+deploy pipeline. The demo shop is Python only; workspaces read every language (below).
+
+## How a workspace checks your code
+
+Steps 2 and 3 run at the same time, and every model call goes to `nexus`.
+
+1. Plain code gets the new commits, draws the diagram and splits the changed files into small parts.
+2. Nexus agents (eight or more) read all parts at once, each part at least twice, and suggest bugs
+   with a fix and a small test. A reply that starts as prose or stalls is dropped and asked again.
+   A fix that does not match the code word for word goes back to nexus once.
+3. Meanwhile the packages are installed and the project's own tests run. If some fail, more nexus
+   agents look for the cause.
+4. Fixes are tried together, each on a separate copy. Its test must not pass before the fix, and the
+   project's own tests must not get worse, or the fix is thrown out.
+
+If Docker is needed but not working, steps 1 and 2 still run. Their fixes are marked as not tested,
+and the next check starts over.
+
+| Files | Read by the agents | Fixes tested with |
+|---|---|---|
+| Python | yes | pytest |
+| JavaScript, TypeScript | yes | Vitest, Jest or Node's test runner |
+| Every other text file | yes | not tested, shown as a suggestion |
+
+Never read: `.env` and other files that usually hold secrets, pictures, lock files, installed
+packages and generated code.
 
 ## Models
 

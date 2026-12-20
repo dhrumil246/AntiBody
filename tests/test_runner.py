@@ -13,13 +13,13 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def test_start_serves_health(tmp_path):
     version = make_version(ROOT, [], f"runner-health-{time.time_ns()}")
-    proc = AppProcess(version, 8191, tmp_path / "shop.db")
+    proc = AppProcess(version, 18191, tmp_path / "shop.db")
 
     async def go():
         await proc.start()
         try:
             async with httpx.AsyncClient() as c:
-                r = await c.get("http://127.0.0.1:8191/health")
+                r = await c.get("http://127.0.0.1:18191/health")
             assert r.status_code == 200 and r.json() == {"ok": True}
         finally:
             await proc.stop()
@@ -32,7 +32,7 @@ def test_startup_timeout_kills_and_raises(tmp_path):
     (version / "shop").mkdir(parents=True)
     (version / "shop" / "__init__.py").write_text("")
     (version / "shop" / "app.py").write_text("while True:\n    pass\n")
-    proc = AppProcess(version, 8192, tmp_path / "shop.db")
+    proc = AppProcess(version, 18192, tmp_path / "shop.db")
 
     async def go():
         t0 = time.perf_counter()
@@ -49,7 +49,7 @@ def test_import_error_raises_with_traceback_in_tail(tmp_path):
     (version / "shop").mkdir(parents=True)
     (version / "shop" / "__init__.py").write_text("")
     (version / "shop" / "app.py").write_text("raise RuntimeError('boom at import')\n")
-    proc = AppProcess(version, 8193, tmp_path / "shop.db")
+    proc = AppProcess(version, 18193, tmp_path / "shop.db")
 
     async def go():
         with pytest.raises(StartupError) as ei:

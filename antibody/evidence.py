@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 
+from antibody import settings
 from antibody.types import HealResult
 
 INCIDENTS_DIR = Path("runs/incidents")
@@ -21,7 +22,7 @@ def load(path: Path) -> HealResult:
     return HealResult.from_dict(json.loads(Path(path).read_text(encoding="utf-8")))
 
 
-def replay(path: Path, base: Path | None = None, port: int = 8116) -> dict:
+def replay(path: Path, base: Path | None = None, port: int = settings.SHOP_PORT + 16) -> dict:
     """Re-run V1-V5 from saved evidence with zero model calls."""
     import asyncio
 

@@ -14,6 +14,10 @@ class WorkspaceError(Exception):
     """A problem to show to the user as it is."""
 
 
+class CommandTimeout(WorkspaceError):
+    pass
+
+
 async def run(*args: str, cwd: Path | None = None, env: dict | None = None,
               timeout: float = 120.0, stdin: bytes | None = None) -> tuple[int, str, str]:
     """(exit code, stdout, stderr) of a command, without a shell."""
@@ -27,7 +31,7 @@ async def run(*args: str, cwd: Path | None = None, env: dict | None = None,
     try:
         out, err = await asyncio.wait_for(proc.communicate(stdin), timeout=timeout)
     except asyncio.TimeoutError:
-        raise WorkspaceError(f"{Path(args[0]).stem} took too long and was stopped") from None
+        raise CommandTimeout(f"{Path(args[0]).stem} took too long and was stopped") from None
     finally:
         if proc.returncode is None:
             proc.kill()

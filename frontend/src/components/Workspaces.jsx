@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   addWorkspace, checkWorkspace, fetchHistory, fetchPastCheck, fetchRepos, fetchWorkspace, fetchWorkspaces, openPull,
   removeWorkspace, signOut,
@@ -6,6 +6,8 @@ import {
 import { STEPS, checkSummary, pullBlocked, timeAgo } from '../lib/workspaces.js'
 import { DiffBlock, Pill, Wordmark } from './ui.jsx'
 import ThemeToggle from './ThemeToggle.jsx'
+import BackLink from './BackLink.jsx'
+import { capital, count, useSite } from '../lib/site.js'
 import ArchitectureMap, { BugTrail } from './ArchitectureMap.jsx'
 
 const NONE = []
@@ -26,6 +28,7 @@ function Notice({ tone = 'warn', children }) {
 }
 
 function AddProject({ existing, isolated, onAdded, onCancel }) {
+  const { config } = useSite()
   const [repos, setRepos] = useState(null)
   const [query, setQuery] = useState('')
   const [picked, setPicked] = useState('')
@@ -65,7 +68,8 @@ function AddProject({ existing, isolated, onAdded, onCancel }) {
     <div className="glass rounded-2xl p-5 sm:p-6">
       <h1 className="font-display text-2xl font-bold">Add a project</h1>
       <p className="mt-1.5 text-sm leading-relaxed text-mute">
-        Pick a repo from your GitHub account. Only Python projects can be checked for now.
+        Pick a repo from your GitHub account. Antibody reads every kind of code, and can test its fixes in Python,
+        JavaScript and TypeScript.
       </p>
       <input
         value={query}
@@ -110,8 +114,8 @@ function AddProject({ existing, isolated, onAdded, onCancel }) {
         <input type="checkbox" checked={trusted} onChange={(e) => setTrusted(e.target.checked)} className="mt-1 accent-teal" />
         <span>
           {isolated ? 'I may use this project here.' : 'I trust this project.'} Antibody will install and run its code{' '}
-          {isolated ? 'in a separate container without internet access' : 'on this PC'}, and send its Python files to the
-          Fireworks AI service for review.
+          {isolated ? 'in a separate container without internet access' : 'on this PC'}, and send its code and text files to the
+          {config?.ai_name || 'AI'} service for review.
         </span>
       </label>
       {error && (
@@ -134,16 +138,22 @@ function AddProject({ existing, isolated, onAdded, onCancel }) {
 }
 
 function Progress({ job }) {
-  const at = STEPS.findIndex(([k]) => k === job.step)
+  const { config } = useSite()
   return (
     <ol className="glass mt-5 flex flex-col gap-3 rounded-2xl p-5" aria-live="polite">
-      {STEPS.map(([key, label], i) => (
-        <li key={key} className={`flex items-center gap-3 text-sm ${i > at ? 'text-mute/60' : i === at ? 'text-ink' : 'text-mute'}`}>
-          <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${i < at ? 'bg-good' : i === at ? 'animate-pulse bg-teal' : 'bg-line'}`} />
-          <span className={i === at ? 'font-bold' : ''}>{label}</span>
-          {i === at && job.detail && <span className="text-xs text-mute">{job.detail}</span>}
-        </li>
-      ))}
+      {STEPS.map(([key, label]) => {
+        const step = job.steps[key]
+        const now = step && !step.done
+        return (
+          <li key={key} className={`flex items-center gap-3 text-sm ${now ? 'text-ink' : step ? 'text-mute' : 'text-mute/60'}`}>
+            <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${now ? 'animate-pulse bg-teal' : step ? 'bg-good' : 'bg-line'}`} />
+            <span className={now ? 'font-bold' : ''}>
+              {key === 'agents' && config ? label.replace('Agents', `Agents on ${config.model}`) : label}
+            </span>
+            {now && step.detail && <span className="text-xs text-mute">{step.detail}</span>}
+          </li>
+        )
+      })}
     </ol>
   )
 }
@@ -247,7 +257,7 @@ function History({ ws, shown, onShow }) {
   )
 }
 
-function Finding({ f, map, ws, onPull }) {
+function Finding({ f, map, ws, onPull, open, onOpen }) {
   const [copied, setCopied] = useState(false)
   const copy = async () => {
     try {
@@ -259,20 +269,25 @@ function Finding({ f, map, ws, onPull }) {
     }
   }
   return (
-    <article id={bugId(f)} className="glass scroll-mt-20 rounded-2xl p-5">
-      <div className="flex flex-wrap items-center gap-2">
-        <Pill tone={{ proven: 'good', tested: 'teal' }[f.status] || 'warn'}>
+    <details id={bugId(f)} open={open} onToggle={(e) => onOpen(e.currentTarget.open)} className="group scroll-mt-20 border-t border-line first:border-t-0">
+      <summary className="flex cursor-pointer list-none items-start gap-3 px-5 py-4 transition hover:bg-panel2/60 [&::-webkit-details-marker]:hidden">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="mt-1 shrink-0 text-mute transition-transform group-open:rotate-90">
+          <path d="m9 5 7 7-7 7" />
+        </svg>
+        <span className="min-w-0 flex-1">
+          <span className="block font-display text-[15px] font-bold leading-snug">{f.title}</span>
+          <span className="mt-0.5 block break-all font-mono text-xs text-mute">
+            {f.path}:{f.line}
+          </span>
+        </span>
+        <Pill tone={{ proven: 'good', tested: 'teal' }[f.status] || 'warn'} className="shrink-0">
           {{ proven: 'fix proven', tested: 'fix tested' }[f.status] || 'suggestion'}
         </Pill>
-        <span className="text-[11px] text-mute">
-          {f.earlier && 'Found in an earlier check · '}
-          {f.severity} severity · {f.votes} agent{f.votes === 1 ? '' : 's'} found it
-        </span>
-      </div>
-      <h3 className="mt-3 font-display text-lg font-bold leading-snug">{f.title}</h3>
-      <div className="mt-1 break-all font-mono text-xs text-teal">
-        {f.path}:{f.line}
-      </div>
+      </summary>
+      <div className="px-5 pb-5 sm:pl-12">
+      <p className="text-xs text-mute">
+        {capital(f.severity)} severity, found by {count(f.votes, 'agent')}{f.earlier && ' in an earlier check'}
+      </p>
       {f.why && <p className="mt-2.5 text-sm leading-relaxed text-ink/85">{f.why}</p>}
       <BugTrail map={map} bug={f} />
       <div className="mt-4 rounded-xl border border-line bg-code p-3">
@@ -297,83 +312,198 @@ function Finding({ f, map, ws, onPull }) {
           <pre className="mt-2 overflow-x-auto rounded-xl border border-line bg-code p-3 text-ink/85">{f.test}</pre>
         </details>
       )}
-    </article>
+      </div>
+    </details>
   )
 }
 
-function Result({ r, ws, onPull }) {
+// What to know about a check, apart from the bugs. The first ones change how to read the result.
+function notesOf(r) {
+  const main = []
+  const more = []
+  if (r.partial) {
+    main.push(
+      `This check read only what the last ${r.last_commits === 1 ? 'commit' : `${r.last_commits} commits`} changed. Older code has not been checked yet.`,
+    )
+  }
+  if (r.untested) {
+    main.push(
+      `${r.agents ? 'The agents read your code, but nothing could be tested' : 'Nothing could be tested'}: ${r.untested}. The next check starts over and tests everything.`,
+    )
+  }
+  if (r.setup_problem) more.push(`Some packages could not be installed, so tests may not run properly: ${r.setup_problem}`)
+  if (r.tests?.not_run?.length) more.push(`Some of the project's tests could not run: ${r.tests.not_run.join(', ')}.`)
+  if (r.agents?.failed) more.push(`${r.agents.failed} of ${r.agents.asked} agents could not answer. ${r.agents.error}`)
+  if (r.skipped.length) {
+    more.push(
+      `Not read, because ${r.skipped.length === 1 ? 'it is' : 'they are'} too large for one check: ${r.skipped.slice(0, 8).join(', ')}${r.skipped.length > 8 ? ' and more' : ''}.`,
+    )
+  }
+  return { main, more }
+}
+
+function Details({ r, notes }) {
+  const heading = 'font-display text-sm font-bold'
+  return (
+    <div className="glass flex flex-col gap-6 rounded-2xl p-5">
+      {notes.length > 0 && (
+        <section>
+          <h3 className={heading}>Good to know</h3>
+          <ul className="mt-2 flex flex-col gap-2 text-[13px] leading-relaxed text-mute">
+            {notes.map((n) => (
+              <li key={n} className="break-words">{n}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {r.commits.length > 0 && (
+        <section>
+          <h3 className={heading}>{r.last_commits ? 'Commits checked' : r.base ? 'New commits' : 'Latest commits'}</h3>
+          <ul className="mt-2 flex max-h-60 flex-col gap-1.5 overflow-y-auto text-[13px] text-mute" data-lenis-prevent>
+            {r.commits.map((c) => (
+              <li key={c.sha} className="break-words">
+                <span className="font-mono text-teal">{c.sha}</span> <span className="text-ink">{c.subject}</span> by {c.author}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {r.tests?.output && (
+        <section>
+          <h3 className={heading}>What the project's tests printed</h3>
+          <pre className="mt-2 max-h-80 overflow-auto rounded-xl border border-line bg-code p-3 text-xs text-ink/85" data-lenis-prevent>
+            {r.tests.output}
+          </pre>
+        </section>
+      )}
+    </div>
+  )
+}
+
+// Without onPull it is only for looking at.
+export function Result({ r, ws, onPull }) {
   const sum = checkSummary(r)
+  const notes = notesOf(r)
+  const tabs = [
+    r.findings.length > 0 && ['bugs', `Bugs (${r.findings.length})`],
+    r.map?.files.length > 0 && ['map', 'Project map'],
+    (notes.more.length > 0 || r.commits.length > 0 || r.tests?.output) && ['details', 'Details'],
+  ].filter(Boolean)
+  const [tab, setTab] = useState('')
+  const [open, setOpen] = useState('')
+  const shown = tabs.some(([id]) => id === tab) ? tab : tabs[0]?.[0]
+  const showBug = (b) => {
+    setTab('bugs')
+    setOpen(bugId(b))
+    requestAnimationFrame(() => document.getElementById(bugId(b))?.scrollIntoView({ behavior: 'smooth' }))
+  }
   return (
     <div className="mt-5 flex flex-col gap-4">
       <div className="glass rounded-2xl p-5">
-        <h2 className={`font-display text-xl font-bold ${{ good: 'text-good', warn: 'text-warn', coral: 'text-coral' }[sum.tone]}`}>
+        <h2 className={`font-display text-2xl font-bold ${{ good: 'text-good', warn: 'text-warn', coral: 'text-coral' }[sum.tone]}`}>
           {sum.title}
         </h2>
-        {r.message && <p className="mt-1.5 text-sm leading-relaxed text-mute">{r.message}</p>}
-        <dl className="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-3">
-          <div>
-            <dt className="text-xs text-mute">Files reviewed</dt>
-            <dd className="font-bold">{r.agents ? r.files.length : 'None'}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-mute">Project's own tests</dt>
-            <dd className="font-bold">{sum.tests}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-mute">Fixes thrown out</dt>
-            <dd className="font-bold">{r.rejected}</dd>
-          </div>
-        </dl>
-        {r.commits.length > 0 && (
-          <details className="mt-4 text-[13px] text-mute" open={!!r.base}>
-            <summary className="cursor-pointer transition hover:text-ink">{r.base ? 'New commits' : 'Latest commits'}</summary>
-            <ul className="mt-2 flex flex-col gap-1.5">
-              {r.commits.map((c) => (
-                <li key={c.sha} className="break-words">
-                  <span className="font-mono text-teal">{c.sha}</span> <span className="text-ink">{c.subject}</span> · {c.author}
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
+        <p className="mt-1.5 text-sm leading-relaxed text-mute">
+          {r.message ? `${r.message} ` : ''}
+          {r.agents && `${r.files.length.toLocaleString('en')} file${r.files.length === 1 ? '' : 's'} read. `}
+          Project's own tests: {sum.tests.charAt(0).toLowerCase() + sum.tests.slice(1)}.
+          {r.rejected > 0 && ` ${r.rejected} other idea${r.rejected === 1 ? '' : 's'} thrown out because the fix did not hold up.`}
+        </p>
+        {notes.main.map((n) => (
+          <p key={n} className="mt-3 break-words border-l-2 border-warn pl-3 text-[13px] leading-relaxed text-warn">
+            {n}
+          </p>
+        ))}
       </div>
-      {r.map?.files.length > 0 && (
-        <ArchitectureMap
-          map={r.map}
-          bugs={r.findings}
-          changed={r.base ? r.files : NONE}
-          onBug={(b) => document.getElementById(bugId(b))?.scrollIntoView({ behavior: 'smooth' })}
-        />
+      {tabs.length > 1 && (
+        <div className="flex gap-1 self-start rounded-xl border border-line bg-panel/70 p-1" role="group" aria-label="What to show">
+          {tabs.map(([id, label]) => (
+            <button
+              key={id}
+              aria-pressed={shown === id}
+              onClick={() => setTab(id)}
+              className={`rounded-lg px-3.5 py-1.5 font-display text-sm font-bold transition ${shown === id ? 'bg-teal text-ground' : 'text-mute hover:text-ink'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       )}
-      {r.setup_problem && (
-        <Notice>
-          Some of this project's packages could not be installed, so its tests may not run properly: {r.setup_problem}
-        </Notice>
+      {shown === 'bugs' && (
+        <div className="glass overflow-hidden rounded-2xl">
+          {r.findings.map((f) => (
+            <Finding
+              key={f.id || `${f.path}:${f.line}:${f.title}`}
+              f={f}
+              map={r.map}
+              ws={ws}
+              onPull={onPull}
+              open={open === bugId(f)}
+              onOpen={(on) => setOpen((now) => (on ? bugId(f) : now === bugId(f) ? '' : now))}
+            />
+          ))}
+        </div>
       )}
-      {r.agents?.failed > 0 && (
-        <Notice>
-          {r.agents.failed} of {r.agents.asked} agents could not answer. {r.agents.error}
-        </Notice>
-      )}
-      {r.skipped.length > 0 && (
-        <Notice>
-          {r.skipped.length} file{r.skipped.length === 1 ? ' was' : 's were'} too much to fit in one check and not reviewed:{' '}
-          {r.skipped.slice(0, 8).join(', ')}
-          {r.skipped.length > 8 && ' and more'}
-        </Notice>
-      )}
-      {r.tests?.output && (
-        <details className="glass rounded-2xl p-5 text-[13px] text-mute">
-          <summary className="cursor-pointer transition hover:text-ink">See what the project's tests printed</summary>
-          <pre className="mt-3 max-h-80 overflow-auto rounded-xl border border-line bg-code p-3 text-xs text-ink/85" data-lenis-prevent>
-            {r.tests.output}
-          </pre>
-        </details>
-      )}
-      {r.findings.map((f) => (
-        <Finding key={`${f.path}:${f.line}:${f.title}`} f={f} map={r.map} ws={ws} onPull={onPull} />
-      ))}
+      {shown === 'map' && <ArchitectureMap map={r.map} bugs={r.findings} changed={r.base ? r.files : NONE} onBug={showBug} />}
+      {shown === 'details' && <Details r={r} notes={notes.more} />}
     </div>
+  )
+}
+
+// What to check: new work, everything, or only the last few commits.
+function CheckBar({ ws, busy, onCheck }) {
+  const { config } = useSite()
+  const [picked, setPicked] = useState('')
+  const [typed, setTyped] = useState(null)
+  const choices = [
+    ws.last_checked && ['new', 'New work', 'Reads every commit since the last full check.'],
+    ['whole', 'Entire repo', 'Reads all the code, newest files first. This takes the longest.'],
+    config && ['last', 'Last commits', 'Reads only what the last few commits changed. This is the quickest.'],
+  ].filter(Boolean)
+  const what = choices.find(([id]) => id === picked) || choices[0]
+  const value = typed ?? String(config?.recent_commits ?? '')
+  const n = Number(value)
+  const good = what[0] !== 'last' || (Number.isInteger(n) && n >= 1 && n <= config.max_commits)
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (good) onCheck({ new: {}, whole: { whole: true }, last: { commits: n } }[what[0]])
+      }}
+      className="glass mt-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl p-4"
+    >
+      <fieldset disabled={busy} className="min-w-0">
+        <legend className="sr-only">What to check</legend>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {choices.map(([id, label]) => (
+            <label
+              key={id}
+              className={`cursor-pointer rounded-lg px-3.5 py-2 font-display text-sm font-bold transition has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-teal ${
+                what[0] === id ? 'bg-teal/12 text-teal' : 'text-mute hover:text-ink'
+              }`}
+            >
+              <input type="radio" name="what" checked={what[0] === id} onChange={() => setPicked(id)} className="sr-only" />
+              {label}
+            </label>
+          ))}
+          {what[0] === 'last' && (
+            <input
+              type="number"
+              min="1"
+              max={config.max_commits}
+              value={value}
+              onChange={(e) => setTyped(e.target.value)}
+              aria-label="How many commits"
+              className="w-16 rounded-lg border border-line bg-panel px-2 py-1.5 text-center text-sm text-ink outline-none focus:border-teal"
+            />
+          )}
+        </div>
+        <p className="mt-1.5 px-1 text-xs text-mute">{good ? what[2] : `Type a number from 1 to ${config.max_commits}.`}</p>
+      </fieldset>
+      <button data-tour="check" type="submit" disabled={busy || !good} className={mainButton}>
+        {busy ? 'Checking…' : 'Check'}
+      </button>
+    </form>
   )
 }
 
@@ -388,13 +518,11 @@ function Project({ ws, hasKey, onCheck, onRemove, onPull }) {
           <h1 className="break-all font-display text-2xl font-bold sm:text-3xl">{ws.repo}</h1>
           <p className="mt-1.5 text-sm text-mute">
             {ws.example && 'An example to try · '}
-            {ws.branch} branch · {ws.result ? `last checked ${timeAgo(ws.result.checked_at)}` : 'not checked yet'}
+            {ws.branch} branch · {ws.result ? `last checked ${timeAgo(ws.result.checked_at)}${ws.result.seconds ? `, in ${Math.ceil(ws.result.seconds)} seconds` : ''}` : 'not checked yet'}
           </p>
         </div>
-        <button data-tour="check" onClick={() => { setPast(null); onCheck(false) }} disabled={busy} className={mainButton}>
-          {busy ? 'Checking…' : ws.last_checked ? 'Check new work' : 'Check this project'}
-        </button>
       </div>
+      <CheckBar ws={ws} busy={busy} onCheck={(options) => { setPast(null); onCheck(options) }} />
       {!hasKey && (
         <div className="mt-5">
           <Notice>
@@ -414,7 +542,6 @@ function Project({ ws, hasKey, onCheck, onRemove, onPull }) {
           <ArchitectureMap map={ws.job.map} bugs={ws.job.suspects || NONE} changed={ws.job.new_only ? ws.job.reviewing : NONE} testing />
         </div>
       )}
-      {!busy && <History ws={ws} shown={past} onShow={setPast} />}
       {!busy && past && (
         <div className="mt-5 flex flex-wrap items-center gap-3 text-sm">
           <span>You are looking at a check from {timeAgo(past.checked_at)}.</span>
@@ -424,17 +551,18 @@ function Project({ ws, hasKey, onCheck, onRemove, onPull }) {
         </div>
       )}
       {!busy && past && <Result key={past.id} r={past} ws={ws} />}
-      {!busy && !past && ws.result && <Result r={ws.result} ws={ws} onPull={onPull} />}
+      {!busy && !past && ws.result && <Result key={ws.result.id || ws.result.checked_at} r={ws.result} ws={ws} onPull={onPull} />}
       {!busy && !ws.result && !ws.error && (
         <div className="glass mt-5 rounded-2xl p-6 text-sm leading-relaxed text-mute">
           The first check reviews the whole project, newest files first. After that, each check only looks at commits
-          added since the last one. Antibody works on its own copy and only sends something to GitHub when you open a pull request.
+          added since the last one, unless you choose otherwise above. Antibody works on its own copy and only sends something to GitHub when you open a pull request.
         </div>
       )}
+      {!busy && <History ws={ws} shown={past} onShow={setPast} />}
       {!busy && (
         <div className="mt-6 flex flex-wrap items-center gap-3">
           {ws.last_checked && (
-            <button onClick={() => { setPast(null); onCheck(true) }} className={quietButton}>
+            <button onClick={() => { setPast(null); onCheck({ again: true }) }} className={quietButton}>
               Check the same commits again
             </button>
           )}
@@ -459,10 +587,11 @@ function Project({ ws, hasKey, onCheck, onRemove, onPull }) {
   )
 }
 
-export default function Workspaces({ onHome }) {
+export default function Workspaces({ onHome, onSignIn }) {
+  const signIn = useRef(onSignIn)
+  signIn.current = onSignIn
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
-  const [signedOut, setSignedOut] = useState(false)
   const [selected, setSelected] = useState(null)
   const [adding, setAdding] = useState(false)
 
@@ -473,7 +602,7 @@ export default function Workspaces({ onHome }) {
         setData(d)
         setSelected((s) => s || d.workspaces[0]?.id || null)
       })
-      .catch((e) => (e.status === 401 ? setSignedOut(true) : setError(e.message)))
+      .catch((e) => (e.status === 401 ? signIn.current() : setError(e.message)))
   }, [])
   useEffect(load, [load])
 
@@ -494,7 +623,7 @@ export default function Workspaces({ onHome }) {
       for (const id of running.split(',')) 
         fetchWorkspace(id)
           .then(put)
-          .catch((e) => e.status === 401 && setSignedOut(true))
+          .catch((e) => e.status === 401 && signIn.current())
     }, 1000)
     return () => clearInterval(t)
   }, [running, put])
@@ -507,7 +636,7 @@ export default function Workspaces({ onHome }) {
     try {
       await fn()
     } catch (e) {
-      if (e.status === 401) setSignedOut(true)
+      if (e.status === 401) signIn.current()
       else setError(e.message)
     }
   }
@@ -517,17 +646,20 @@ export default function Workspaces({ onHome }) {
       <div className="lab-bg pointer-events-none fixed inset-0" />
       <header className="sticky top-0 z-20 border-b border-line bg-ground/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <button onClick={onHome} aria-label="Antibody home">
-            <Wordmark className="text-base" />
-          </button>
+          <div className="flex shrink-0 items-center gap-2 sm:gap-4">
+            <BackLink />
+            <button onClick={onHome} aria-label="Antibody home">
+              <Wordmark className="text-base" />
+            </button>
+          </div>
           <div className="flex min-w-0 items-center gap-3">
             {data && <span className="truncate text-xs text-mute">{data.login} on GitHub</span>}
-            {data?.hosted && !signedOut && (
+            {data?.hosted && (
               <button
                 onClick={() =>
-                  signOut().then(() => {
-                    setData(null)
-                    setSignedOut(true)
+                  act(async () => {
+                    await signOut()
+                    onHome()
                   })
                 }
                 className={quietButton}
@@ -540,20 +672,6 @@ export default function Workspaces({ onHome }) {
         </div>
       </header>
 
-      {signedOut ? (
-        <main className="relative mx-auto max-w-lg px-4 py-20 sm:px-6">
-          <div className="glass rounded-2xl p-8">
-            <h1 className="font-display text-2xl font-bold">Sign in to your workspaces</h1>
-            <p className="mt-3 text-sm leading-relaxed text-mute">
-              GitHub will ask you to give Antibody access to your repos, so it can read the projects you add and open the
-              pull requests you ask for. Only you can see your workspaces.
-            </p>
-            <a href="/auth/login" className={`${mainButton} mt-6 inline-block`}>
-              Sign in with GitHub
-            </a>
-          </div>
-        </main>
-      ) : (
       <main className="relative mx-auto grid max-w-7xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-12">
         <aside data-tour="spaces" className="flex flex-col gap-2 lg:col-span-3">
           <h2 className="px-1 text-sm font-bold">Your workspaces</h2>
@@ -612,7 +730,7 @@ export default function Workspaces({ onHome }) {
               ws={ws}
               hasKey={data.has_model_key}
               onPull={async (finding) => put(await openPull(ws.id, finding))}
-              onCheck={(again) => act(async () => put(await checkWorkspace(ws.id, again)))}
+              onCheck={(options) => act(async () => put(await checkWorkspace(ws.id, options)))}
               onRemove={() =>
                 act(async () => {
                   await removeWorkspace(ws.id)
@@ -625,7 +743,6 @@ export default function Workspaces({ onHome }) {
           )}
         </section>
       </main>
-      )}
     </div>
   )
 }

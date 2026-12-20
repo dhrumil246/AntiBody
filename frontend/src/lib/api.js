@@ -34,6 +34,15 @@ export async function fetchConfig() {
   return r.json()
 }
 
+// Public: saved benchmark runs, and the example project with its last check
+const getJson = async (path) => {
+  const r = await fetch(path)
+  if (!r.ok) throw new Error(`${path} failed`)
+  return r.json()
+}
+export const fetchStats = () => getJson('/stats')
+export const fetchExample = () => getJson('/example')
+
 export async function fetchPlantMenu(feature) {
   const r = await fetch(`/plant/${encodeURIComponent(feature)}`)
   if (!r.ok) throw new Error(`could not load the code for ${feature}`)
@@ -75,7 +84,7 @@ export const fetchWorkspaces = () => workspaceCall()
 export const fetchRepos = () => workspaceCall('/repos')
 export const fetchWorkspace = (id) => workspaceCall(`/${encodeURIComponent(id)}`)
 export const addWorkspace = (repo, trusted) => workspaceCall('', 'POST', { repo, trusted })
-export const checkWorkspace = (id, again) => workspaceCall(`/${encodeURIComponent(id)}/check`, 'POST', { again })
+export const checkWorkspace = (id, options) => workspaceCall(`/${encodeURIComponent(id)}/check`, 'POST', options)
 export const openPull = (id, finding) => workspaceCall(`/${encodeURIComponent(id)}/pull`, 'POST', { finding })
 export const fetchHistory = (id) => workspaceCall(`/${encodeURIComponent(id)}/history`)
 export const fetchPastCheck = (id, check) => workspaceCall(`/${encodeURIComponent(id)}/history/${encodeURIComponent(check)}`)

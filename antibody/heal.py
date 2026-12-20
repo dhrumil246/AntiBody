@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 
 from antibody import llm as llm_mod
+from antibody import settings
 from antibody.detect import Detector
 from antibody.edits import EditError, parse_edits
 from antibody.evidence import INCIDENTS_DIR, load as load_evidence, save as save_evidence
@@ -20,13 +21,13 @@ from antibody.types import Candidate, Deploy, GateReport, HealResult
 from antibody.verify import _PROCS, first_passing, gauntlet, stop_app
 from antibody.versions import make_version
 
-PROXY_PORT = 8100
-BASE_PORT = 8101
+PROXY_PORT = settings.SHOP_PORT
+BASE_PORT = PROXY_PORT + 1
 RESTOCK_BELOW = 15  # synthetic checkouts drain the shop; top it up while idle
 RESTOCK_TO = 50
-BROKEN_PORT = 8102
-ESCALATION_PORT = 8115
-DETECT_TIMEOUT = 20.0
+BROKEN_PORT = PROXY_PORT + 2
+ESCALATION_PORT = PROXY_PORT + 15
+DETECT_TIMEOUT = settings.DETECT_S
 
 
 def recall(incidents_dir: Path, deploy, incident=None, k: int = 3) -> list[dict[str, str]]:
@@ -163,7 +164,7 @@ class Antibody:
         self._live_proc = self._base_proc
         self._live_port = BASE_PORT
         self._traffic_task = asyncio.create_task(
-            traffic_loop(f"http://127.0.0.1:{self.proxy.port}", self._on_samples, self._stop, rps=40))
+            traffic_loop(f"http://127.0.0.1:{self.proxy.port}", self._on_samples, self._stop, rps=settings.TRAFFIC_RPS))
         self._restock_task = asyncio.create_task(self._restock_loop())
 
     def _live_db(self) -> Path | None:

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { motion, useMotionValueEvent, useScroll } from 'motion/react'
+import { capital, count, useSite } from '../lib/site.js'
 import { fmtMs } from './ui.jsx'
 
 // Scroll-pinned comparison. Left: an illustrative night without Antibody (labelled as such).
@@ -25,18 +26,23 @@ function clock(minutes) {
 const ease = (x) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 2)
 
 export default function TwoAM({ incident }) {
+  return incident ? <Night incident={incident} /> : null
+}
+
+function Night({ incident }) {
+  const { config } = useSite()
   const ref = useRef(null)
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end end'] })
   const [p, setP] = useState(0)
   useMotionValueEvent(scrollYProgress, 'change', setP)
 
-  const t = incident?.timings || { inject: 1500, detect: 1550, first_candidate: 3130, verified: 4170, swapped: 4170 }
+  const t = incident.timings
   const base = t.inject ?? 0
   const steps = [
     [0, `${incident?.feature_title || 'The'} deploy ships with the bug.`],
     [t.detect - base, 'Live traffic breaks a business rule. The detector fires.'],
-    [t.first_candidate - base, 'Eight agents race. The first patch lands.'],
-    [t.verified - base, 'A patch passes all five gates, including tests no agent saw.'],
+    [t.first_candidate - base, `${capital(count(config?.agents, 'agent'))} race. The first patch lands.`],
+    [t.verified - base, 'A patch passes every gate, including tests no agent saw.'],
     [t.swapped - base, 'Traffic hot-swaps to the patched app. The feature stays.'],
   ]
   const endMs = t.swapped - base

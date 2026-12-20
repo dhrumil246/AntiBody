@@ -6,10 +6,11 @@ workspaces, and nobody else's.
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
+from antibody import settings
 from antibody.auth import Auth
-from antibody.workspaces import WorkspaceError, Workspaces
+from antibody.workspaces import MAX_COMMITS, WorkspaceError, Workspaces
 
 LOCAL = ("127.0.0.1", "localhost")
 
@@ -21,6 +22,8 @@ class AddBody(BaseModel):
 
 class CheckBody(BaseModel):
     again: bool = False
+    whole: bool = False  # the entire repo, also what earlier checks have read
+    commits: int | None = Field(None, ge=1, le=MAX_COMMITS)  # only the last few commits
 
 
 class PullBody(BaseModel):
@@ -32,7 +35,7 @@ def _local_only(request: Request) -> None:
     origin = request.headers.get("origin")
     if request.url.hostname not in LOCAL or (
             origin is not None and urlsplit(origin).netloc not in
-            [f"{h}:{p}" for h in LOCAL for p in (8000, 5173)]):
+            [f"{h}:{p}" for h in LOCAL for p in (settings.PORT, settings.DEV_PORT)]):
         raise HTTPException(status_code=403, detail="only available from the local dashboard")
 
 
@@ -76,7 +79,7 @@ def build_router(spaces: Workspaces, auth: Auth | None = None) -> APIRouter:
 
     @router.post("/{ws_id}/check", status_code=202)
     async def check(ws_id: str, body: CheckBody, mine: Workspaces = Mine):
-        await call(mine.start(ws_id, body.again), 409)
+        await call(mine.start(ws_id, body.again, body.commits, body.whole), 409)
         return await mine.get(ws_id)
 
     @router.get("/{ws_id}/history")

@@ -1,3 +1,4 @@
+import { capital, count, useSite } from '../lib/site.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import CodeRows, { ROW_H } from './CodeRows.jsx'
 import { editSpan, lineOf, shortPath, splitLines } from '../lib/code.js'
@@ -13,8 +14,6 @@ const OP_WORDS = {
   sql_clause: 'dropped WHERE',
   custom: 'hand-written bug',
 }
-
-const FILE_ORDER = ['shop/app.py', 'shop/pricing.py', 'shop/db.py']
 
 function laneStatus(lane, winner, stage) {
   if (!lane) return 'thinking'
@@ -58,15 +57,13 @@ function Cursor({ name, status, top, left, note }) {
 }
 
 export default function CodeSurgery({ state, height = 420 }) {
+  const { config } = useSite()
   const { stage, mutant, sources = {}, lanes = {}, winner } = state
   const files = useMemo(() => {
-    const keys = Object.keys(sources)
-    return keys.sort((a, b) => {
-      const ia = FILE_ORDER.indexOf(a)
-      const ib = FILE_ORDER.indexOf(b)
-      return (ia < 0 ? 9 : ia) - (ib < 0 ? 9 : ib)
-    })
-  }, [sources])
+    // The file with the bug first, then by name.
+    const rank = (f) => (f === mutant?.path ? 0 : 1)
+    return Object.keys(sources).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))
+  }, [sources, mutant?.path])
   const [file, setFile] = useState(mutant?.path || files[0])
   const userPicked = useRef(false)
   const scroller = useRef(null)
@@ -234,15 +231,15 @@ export default function CodeSurgery({ state, height = 420 }) {
     stage === 'injected'
       ? 'Bug is live. Traffic is about to hit it.'
       : stage === 'detected'
-        ? 'Detector fired. Eight agents are reading the failing requests.'
+        ? `Detector fired. ${capital(count(config?.agents, 'agent'))} are reading the failing requests.`
         : stage === 'swarm'
           ? `${Object.values(lanes).filter((l) => l.arrived).length} of ${laneNames.length} agents have proposed a patch`
           : stage === 'verified'
-            ? `${winner}'s patch passed all five gates`
+            ? `${winner}'s patch passed every gate`
             : stage === 'swapped'
               ? `${winner}'s patch is live. The feature stayed.`
               : stage === 'unhealed'
-                ? 'No patch passed all five gates. Rolled back.'
+                ? 'No patch passed every gate. Rolled back.'
                 : ''
 
   return (

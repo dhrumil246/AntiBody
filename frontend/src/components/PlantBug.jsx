@@ -1,17 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import CodeRows from './CodeRows.jsx'
-import { fetchConfig, fetchPlantMenu, plantBug } from '../lib/api.js'
+import { useSite } from '../lib/site.js'
+import { fetchPlantMenu, plantBug } from '../lib/api.js'
 import { shortPath, splitLines, tokenizeLine, TOKEN_CLASS } from '../lib/code.js'
 import { sfx } from '../lib/sound.js'
 import { Wordmark } from './ui.jsx'
 import ThemeToggle from './ThemeToggle.jsx'
+import BackLink from './BackLink.jsx'
 
-const FEATURES = [
-  ['gift_cards', 'Gift cards'],
-  ['wishlist', 'Wishlist'],
-  ['reviews', 'Product reviews'],
-]
 const SUGGEST_OPS = ['flip_compare', 'off_by_one', 'swap_arith', 'sql_clause', 'status_code', 'return_none']
 
 function inRanges(ranges, line) {
@@ -46,25 +43,26 @@ function Snippet({ text, tone }) {
   )
 }
 
-export default function PlantBug({ onHome, onPlanted, onRandom, initialFeature = 'gift_cards' }) {
-  const [feature, setFeature] = useState(initialFeature)
+export default function PlantBug({ onHome, onPlanted, onRandom, initialFeature = null }) {
+  const { config } = useSite()
+  const features = config?.features || []
+  const [picked, setFeature] = useState(initialFeature)
+  const feature = picked || features[0]?.feature
   const [menu, setMenu] = useState(null)
   const [loadError, setLoadError] = useState(null)
-  const [file, setFile] = useState('shop/app.py')
+  const [file, setFile] = useState('')
   const [line, setLine] = useState(null)
   const [choice, setChoice] = useState(null) // site id | 'custom'
   const [custom, setCustom] = useState('')
   const [sending, setSending] = useState(false)
-  const [canType, setCanType] = useState(false)
   const [error, setError] = useState(null)
   const scroller = useRef(null)
 
   // On a hosted Antibody a typed line would run on the server, so it is not offered there.
-  useEffect(() => {
-    fetchConfig().then((c) => setCanType(!c.hosted)).catch(() => {})
-  }, [])
+  const canType = !!config && !config.hosted
 
   useEffect(() => {
+    if (!feature) return
     let cancel = false
     setMenu(null)
     setLoadError(null)
@@ -75,8 +73,10 @@ export default function PlantBug({ onHome, onPlanted, onRandom, initialFeature =
       .then((m) => {
         if (cancel) return
         setMenu(m)
-        const first = m.feature_lines?.['shop/app.py']?.[0]
-        setFile('shop/app.py')
+        // Open the file where most of the new feature is.
+        const main = Object.keys(m.files).sort((a, b) => (m.feature_lines?.[b]?.length || 0) - (m.feature_lines?.[a]?.length || 0))[0]
+        const first = m.feature_lines?.[main]?.[0]
+        setFile(main)
         if (first) {
           requestAnimationFrame(() => {
             scroller.current?.scrollTo({ top: Math.max(0, (first[0] - 4) * 21), behavior: 'smooth' })
@@ -103,7 +103,7 @@ export default function PlantBug({ onHome, onPlanted, onRandom, initialFeature =
     const out = []
     const seen = new Set()
     const pool = menu.sites.filter(
-      (s) => SUGGEST_OPS.includes(s.op) && (s.path === 'shop/pricing.py' || inRanges(menu.feature_lines?.[s.path], s.line)),
+      (s) => SUGGEST_OPS.includes(s.op) && (!menu.feature_lines?.[s.path]?.length || inRanges(menu.feature_lines?.[s.path], s.line)),
     )
     for (const op of SUGGEST_OPS) {
       const s = pool.find((x) => x.op === op && !seen.has(x.line + x.path))
@@ -116,7 +116,7 @@ export default function PlantBug({ onHome, onPlanted, onRandom, initialFeature =
     return out
   }, [menu])
 
-  const plantable = menu?.plantable || ['shop/app.py', 'shop/pricing.py']
+  const plantable = menu?.plantable || []
   const rows = lines.map((text, i) => {
     const n = i + 1
     const isNew = inRanges(menu?.feature_lines?.[file], n)
@@ -178,11 +178,14 @@ export default function PlantBug({ onHome, onPlanted, onRandom, initialFeature =
       <div className="lab-bg pointer-events-none fixed inset-0" />
       <header className="sticky top-0 z-20 border-b border-line bg-ground/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <button onClick={onHome} className="flex items-center gap-3">
-            <Wordmark className="text-base" />
-          </button>
+          <div className="flex shrink-0 items-center gap-2 sm:gap-4">
+            <BackLink />
+            <button onClick={onHome} className="flex items-center gap-3">
+              <Wordmark className="text-base" />
+            </button>
+          </div>
           <div className="flex items-center gap-1 rounded-xl border border-line bg-panel/70 p-1" role="tablist" aria-label="Feature deploy">
-            {FEATURES.map(([f, label]) => (
+            {features.map(({ feature: f, title: label }) => (
               <button
                 key={f}
                 role="tab"

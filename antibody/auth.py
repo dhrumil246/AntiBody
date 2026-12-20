@@ -16,11 +16,16 @@ import httpx
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
 
+from antibody import settings
 from antibody.github import GitHub, WorkspaceError
 
-SESSION_S = 8 * 3600
+SESSION_S = settings.SESSION_HOURS * 3600
 PENDING_S = 600
 MAX_PENDING = 1000
+
+
+class SignInError(Exception):
+    """A sign-in that did not work. The code becomes a message in frontend/src/lib/account.js."""
 
 
 @dataclass
@@ -76,7 +81,7 @@ class Auth:
         now = time.time()
         self._pending = {k: v for k, v in self._pending.items() if v[2] > now}
         if len(self._pending) >= MAX_PENDING:
-            raise HTTPException(status_code=503, detail="Too many sign-ins right now. Try again")
+            raise SignInError("busy")
         state, verifier = secrets.token_urlsafe(32), secrets.token_urlsafe(48)
         self._pending[state] = (browser, verifier, now + PENDING_S)
         challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=")
@@ -98,7 +103,7 @@ class Auth:
         except (httpx.HTTPError, ValueError):
             token = None
         if not token:
-            raise HTTPException(status_code=502, detail="GitHub did not complete the sign-in")
+            raise SignInError("github")
         return GitHub(token)
 
     async def revoke(self, github: GitHub) -> None:
@@ -114,15 +119,15 @@ class Auth:
         """Turn GitHub's answer into a session. Returns the session id."""
         owner, verifier, until = self._pending.pop(state, ("", "", 0.0))
         if not browser or not secrets.compare_digest(owner, browser) or until < time.time():
-            raise HTTPException(status_code=400, detail="This sign-in link expired. Start again")
+            raise SignInError("expired")
         github = await self.exchange(code, verifier)
         try:
             user = await github.user()
-        except WorkspaceError as e:
-            raise HTTPException(status_code=502, detail=str(e)) from None
+        except WorkspaceError:
+            raise SignInError("github") from None
         if self.allowed and user["login"].lower() not in self.allowed:
             await self.revoke(github)
-            raise HTTPException(status_code=403, detail="This account is not on the guest list")
+            raise SignInError("guest")
         now = time.time()
         self.sessions = {k: s for k, s in self.sessions.items() if s.expires > now}
         sid = secrets.token_urlsafe(32)
@@ -134,20 +139,30 @@ def build_auth_router(auth: Auth) -> APIRouter:
     router = APIRouter(prefix="/auth")
     browser_cookie = f"{auth.cookie}-start"
 
+    def failed(code: str) -> RedirectResponse:
+        return RedirectResponse(f"/?view=signin&error={code}", status_code=303)
+
     @router.get("/login")
     async def login():
         browser = secrets.token_urlsafe(24)
-        response = RedirectResponse(auth.start(browser), status_code=303)
+        try:
+            response = RedirectResponse(auth.start(browser), status_code=303)
+        except SignInError as e:
+            return failed(str(e))
         auth._cookie(response, browser_cookie, browser, PENDING_S)
         return response
 
     @router.get("/callback")
     async def callback(request: Request, state: str = "", code: str = ""):
         back = RedirectResponse("/?view=workspaces", status_code=303)
-        back.delete_cookie(browser_cookie, path="/", secure=auth.secure, httponly=True)
-        if code:  # no code: the visitor pressed Cancel on GitHub
+        try:
+            if not code:  # the visitor pressed Cancel on GitHub
+                raise SignInError("cancelled")
             sid = await auth.finish(state, request.cookies.get(browser_cookie, ""), code)
             auth._cookie(back, auth.cookie, sid, SESSION_S)
+        except SignInError as e:
+            back = failed(str(e))
+        back.delete_cookie(browser_cookie, path="/", secure=auth.secure, httponly=True)
         return back
 
     @router.post("/logout", status_code=204)

@@ -1,10 +1,11 @@
 """Fast-vs-slow benchmark: same seed-derived deploys healed with each model."""
 import json
-import os
+import platform
 import random
 import statistics
 from pathlib import Path
 
+from antibody import settings
 from antibody.heal import Antibody
 
 BASE = Path(".")
@@ -51,7 +52,7 @@ def _render(rows: list[dict], n: int, seed: int, models: list[str]) -> str:
 
 async def run(n: int, seed: int, models: list[str], base: Path = BASE,
               report_dir: Path = REPORT_DIR) -> Path:
-    swarm_n = int(os.environ.get("ANTIBODY_SWARM_N", 8))
+    swarm_n = settings.AGENTS
     rows: list[dict] = []
     for model in models:
         ab = Antibody(base, model, swarm_n)
@@ -82,7 +83,8 @@ async def run(n: int, seed: int, models: list[str], base: Path = BASE,
             await ab.close()
 
     report_dir.mkdir(parents=True, exist_ok=True)
-    (report_dir / "bench.json").write_text(json.dumps({"n": n, "seed": seed, "rows": rows},
+    (report_dir / "bench.json").write_text(json.dumps({"platform": {"Darwin": "macOS"}.get(
+        platform.system(), platform.system()), "n": n, "seed": seed, "rows": rows},
                                                       indent=2))
     md = report_dir / "bench.md"
     md.write_text(_render(rows, n, seed, models), encoding="utf-8")

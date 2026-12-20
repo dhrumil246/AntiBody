@@ -2,23 +2,15 @@ import { motion } from 'motion/react'
 import { Immune } from './IncidentTheater.jsx'
 import TwoAM from './TwoAM.jsx'
 import SoundToggle from './SoundToggle.jsx'
-import { Wordmark } from './ui.jsx'
-import ThemeToggle from './ThemeToggle.jsx'
+import SiteHeader from './SiteHeader.jsx'
+import { fmtMs } from './ui.jsx'
+import { capital, count, fastestRun, listOf, useSite } from '../lib/site.js'
 
-// measured, n=30 per model, seed 1, same deploys. Windows run: runs/report/bench.md (after the
-// verifier-port fix). macOS run: runs/report/bench-macos.md (before it; faster process start-up).
-const BENCH = [
-  { model: 'nexus', note: 'ultra-fast', run: 'Windows, latest', healed: '28 / 30', first: '7.20s', swap: '12.98s', d2s: '7.08s', failed: '975 of 9,716' },
-  { model: 'firerouter', note: 'standard', run: 'Windows, latest', healed: '29 / 30', first: '8.16s', swap: '13.40s', d2s: '7.61s', failed: '797 of 9,362' },
-  { model: 'nexus', note: 'ultra-fast', run: 'macOS, earlier', healed: '25 / 30', first: '2.90s', swap: '4.17s', d2s: '2.62s', failed: '848 of 17,348' },
-  { model: 'firerouter', note: 'standard', run: 'macOS, earlier', healed: '27 / 30', first: '2.83s', swap: '4.76s', d2s: '2.97s', failed: '1,503 of 25,717' },
-]
-
-const PIPE = [
-  ['Live traffic', 'Eight customer journeys at 40 a second, checked against business rules recomputed outside the shop.'],
+const pipe = (config) => [
+  ['Live traffic', `${capital(count(config?.journeys, 'customer journey'))}${config ? ` at ${config.rps} a second` : ''}, checked against business rules recomputed outside the shop.`],
   ['Detector', 'Fires on three failed checks inside one second, with the failing requests and the log tail.'],
-  ['Eight agents', 'Each gets the failing requests and the current source. Never the diff, the history or the tests.'],
-  ['Five gates', 'Every candidate patch runs the gauntlet below. Three at a time; the first to pass wins.'],
+  [capital(count(config?.agents, 'agent')), 'Each gets the failing requests and the current source. Never the diff, the history or the tests.'],
+  [capital(count(GATES.length, 'gate')), `Every candidate patch runs the gauntlet below. ${config ? `${capital(count(config.gates_at_once, 'patch')).replace('patchs', 'patches')} at a time; the` : 'The'} first to pass wins.`],
   ['Hot swap', 'The proxy points traffic at the verified app. The broken process stops. The feature stays.'],
 ]
 
@@ -44,8 +36,11 @@ function Reveal({ children, delay = 0, className = '' }) {
   )
 }
 
-export default function Hero({ onBreak, onPlant, onWorkspaces, onTour, onWatchReplay, onBrowse, live, stats, showcase }) {
+export default function Hero({ account, onGo, onBreak, onPlant, onTour, onWatchReplay, onBrowse, live, stats, showcase }) {
   const alert = live.errRate > 0.5
+  const { config, benchmarks } = useSite()
+  const latest = benchmarks[0]
+  const fastest = fastestRun(benchmarks)
   return (
     <div className="relative">
       {/* ---------- first viewport ---------- */}
@@ -54,26 +49,17 @@ export default function Hero({ onBreak, onPlant, onWorkspaces, onTour, onWatchRe
         <Immune stage="idle" alert={alert} interactive distance={8.2} className="absolute inset-0 opacity-40 md:left-[44%] md:opacity-100" />
         <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,var(--color-ground)_0%,color-mix(in_srgb,var(--color-ground)_86%,transparent)_34%,transparent_70%)]" />
 
-        <div className="relative mx-auto flex min-h-screen w-full max-w-6xl flex-col px-6 pb-10 pt-6 sm:px-10">
-          <header className="flex items-center justify-between">
-            <Wordmark className="text-lg" />
-            <nav className="flex items-center gap-5 text-sm text-mute">
-              <button onClick={onTour} className="hidden transition hover:text-teal sm:block">
-                Take the tour
-              </button>
-              <button onClick={onWorkspaces} className="font-bold text-teal transition hover:text-ink">
-                Check my code
-              </button>
-              <button onClick={onBrowse} className="hidden transition hover:text-teal sm:block">
-                Replays
-              </button>
-              <button onClick={onPlant} className="hidden transition hover:text-teal sm:block">
-                Plant a bug
-              </button>
-              <SoundToggle />
-              <ThemeToggle />
-            </nav>
-          </header>
+        <div className="relative flex min-h-screen flex-col">
+        <SiteHeader account={account} onHome={() => onGo('home')} onGo={onGo} onTour={onTour}>
+          <button onClick={onBrowse} className="hidden transition hover:text-teal sm:block">
+            Replays
+          </button>
+          <button onClick={() => onGo('example')} className="hidden transition hover:text-teal sm:block">
+            Example check
+          </button>
+          <SoundToggle />
+        </SiteHeader>
+        <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-5 pb-10 sm:px-10">
 
           <main className="flex flex-1 flex-col justify-center py-14">
             <motion.h1
@@ -94,8 +80,9 @@ export default function Hero({ onBreak, onPlant, onWorkspaces, onTour, onWatchRe
               className="mt-7 max-w-[34rem] text-base leading-relaxed text-ink/85 sm:text-lg"
             >
               Antibody is an immune system for your deploys. It catches a bug from live traffic,
-              has eight agents race to patch it, proves the patch through five gates, and swaps
-              it in front of your customers. 57 of 60 seeded bugs healed with no rollback; on a Mac, a median 2.6 seconds from detection.
+              has {count(config?.agents, 'agent')} race to patch it, proves the patch through {count(GATES.length, 'gate')}, and swaps
+              it in front of your customers. {latest && `${latest.healed} of ${latest.total} seeded bugs healed with no rollback`}
+              {fastest && `; on ${fastest.platform}, a median ${(fastest.detect_to_swap_ms / 1000).toFixed(1)} seconds from detection.`}
             </motion.p>
 
             <motion.div
@@ -146,6 +133,7 @@ export default function Hero({ onBreak, onPlant, onWorkspaces, onTour, onWatchRe
             Scroll for what happens at 2 AM
           </div>
         </div>
+        </div>
       </section>
 
       {/* ---------- 2:03 AM ---------- */}
@@ -156,7 +144,7 @@ export default function Hero({ onBreak, onPlant, onWorkspaces, onTour, onWatchRe
         <div className="mx-auto max-w-6xl">
           <Reveal>
             <h2 className="max-w-3xl font-display text-[clamp(2.2rem,4.6vw,3.6rem)] font-bold leading-[1.04] tracking-tight">
-              Five gates between a guess and your customers.
+              {capital(count(GATES.length, 'gate'))} between a guess and your customers.
             </h2>
             <p className="mt-5 max-w-2xl text-base leading-relaxed text-ink/80">
               Fast agents guess. Antibody doesn't ship guesses: a patch takes traffic only after it
@@ -170,7 +158,7 @@ export default function Hero({ onBreak, onPlant, onWorkspaces, onTour, onWatchRe
               <svg className="pointer-events-none absolute left-0 right-0 top-[11px] hidden h-2 w-full md:block" preserveAspectRatio="none" viewBox="0 0 100 2" aria-hidden="true">
                 <line x1="2" y1="1" x2="98" y2="1" stroke="var(--color-teal)" strokeWidth="0.4" className="flow-line" opacity="0.6" vectorEffect="non-scaling-stroke" />
               </svg>
-              {PIPE.map(([title, body], i) => (
+              {pipe(config).map(([title, body], i) => (
                 <li key={title} className="relative">
                   <span className={`relative z-10 block h-[22px] w-[22px] rounded-full border-2 ${i === 3 ? 'border-good bg-good/25' : 'border-teal bg-ground'}`} />
                   <div className="mt-4 font-display text-lg font-bold">{title}</div>
@@ -200,11 +188,8 @@ export default function Hero({ onBreak, onPlant, onWorkspaces, onTour, onWatchRe
               Every number here has a receipt.
             </h2>
             <p className="mt-5 max-w-2xl text-base leading-relaxed text-ink/80">
-              Thirty seeded incidents per model on the same deploys, run twice: on a Mac, and again on
-              a Windows laptop after fixing a verifier bug that had been turning patches away untested.
-              Windows starts processes more slowly, so every gate costs more there. Unhealed incidents
-              stay in the count. All {stats.total || 67} saved incidents replay offline with matching gate results,
-              no API key needed.
+              Each model got the same seeded bugs{benchmarks.length > 1 && `, on ${listOf(benchmarks.map((b) => b.platform).filter(Boolean))}`}. Incidents that were
+              not healed stay in the count. All {stats.total} saved incidents replay offline, no API key needed.
             </p>
           </Reveal>
           <Reveal delay={0.1} className="mt-12 overflow-x-auto rounded-3xl border border-line bg-panel/60">
@@ -221,29 +206,37 @@ export default function Hero({ onBreak, onPlant, onWorkspaces, onTour, onWatchRe
                 </tr>
               </thead>
               <tbody className="font-mono tabular-nums">
-                {BENCH.map((b) => (
-                  <tr key={b.model + b.run} className="border-b border-line/60 last:border-0">
-                    <td className="px-6 py-5">
-                      <span className="font-bold text-ink">{b.model}</span>
-                      <span className="ml-2 font-sans text-xs text-mute">{b.note}</span>
-                    </td>
-                    <td className="px-6 py-5 font-sans text-sm text-mute">{b.run}</td>
-                    <td className="px-6 py-5 text-2xl font-bold text-good">{b.healed}</td>
-                    <td className="px-6 py-5 text-ink/85">{b.first}</td>
-                    <td className="px-6 py-5 text-ink/85">{b.swap}</td>
-                    <td className="px-6 py-5 text-2xl font-bold text-teal">{b.d2s}</td>
-                    <td className="px-6 py-5 text-ink/85">{b.failed}</td>
-                  </tr>
-                ))}
+                {benchmarks.flatMap((b) =>
+                  b.models.map((m) => (
+                    <tr key={m.model + b.file} className="border-b border-line/60 last:border-0">
+                      <td className="px-6 py-5">
+                        <span className="font-bold text-ink">{m.model}</span>
+                        <span className="ml-2 font-sans text-xs text-mute">
+                          {{ [config?.model]: 'fast', [config?.slow_model]: 'standard' }[m.model]}
+                        </span>
+                      </td>
+                      <td className="max-w-56 px-6 py-5 font-sans text-sm text-mute">{[b.platform, b.note].filter(Boolean).join(', ')}</td>
+                      <td className="px-6 py-5 text-2xl font-bold text-good">
+                        {m.healed} / {m.total}
+                      </td>
+                      <td className="px-6 py-5 text-ink/85">{fmtMs(m.first_ms)}</td>
+                      <td className="px-6 py-5 text-ink/85">{fmtMs(m.swap_ms)}</td>
+                      <td className="px-6 py-5 text-2xl font-bold text-teal">{fmtMs(m.detect_to_swap_ms)}</td>
+                      <td className="px-6 py-5 text-ink/85">
+                        {m.failed.toLocaleString('en')} of {m.requests.toLocaleString('en')}
+                      </td>
+                    </tr>
+                  )),
+                )}
               </tbody>
             </table>
             <div className="border-t border-line/60 px-6 py-3 text-xs text-mute">
-              Medians from the start of the break. Source: runs/report/bench.md (Windows), runs/report/bench-macos.md and runs/incidents/.
+              Medians from the start of the break. Source: {listOf([...benchmarks.map((b) => `runs/report/${b.file}`), 'runs/incidents/'])}.
             </div>
           </Reveal>
           <Reveal delay={0.15} className="mt-6">
             <button onClick={onBrowse} className="text-sm font-bold text-teal underline-offset-4 hover:underline">
-              Replay any of the {stats.total || 67} incidents
+              Replay any of the {stats.total} incidents
             </button>
           </Reveal>
         </div>

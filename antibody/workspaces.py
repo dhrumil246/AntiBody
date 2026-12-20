@@ -20,34 +20,50 @@ import uuid
 import xml.etree.ElementTree as ET
 from pathlib import Path, PurePosixPath
 
+from antibody import settings
 from antibody import llm as llm_mod
 from antibody.edits import EditError, apply_edits
+from antibody.family import run_family
+from antibody.files import (SKIP_DIRS, ext, fence, is_code, is_js, is_test_file, rank, readable,
+                            reviewable)
 from antibody.github import GitHub, WorkspaceError
 from antibody.github import run as _exec
+from antibody.js_tests import (LABEL, JsPackage, command, find_packages, finish,
+                               install_here, link_packages, package_of, runner_for, stage, stamp,
+                               test_env, test_here, test_path, uses_node_test)
 from antibody.project_map import build_map
 from antibody.runner import ENV_ALLOWLIST
-from antibody.sandbox import Sandbox, safe_requirements
+from antibody.sandbox import NODE_IMAGE, Sandbox, safe_requirements
 from antibody.types import Edit
 
 ROOT = Path("runs/workspaces")
 PROMPT_PATH = Path(__file__).resolve().parent.parent / "prompts" / "review.md"
 REPO_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$")
-SKIP_DIRS = {"node_modules", "site-packages", "venv", ".venv", "env", "vendor", "build", "dist"}
 # Installed when a project imports them but lists no dependencies. Only names whose package is
 # called the same, so a typo in someone's import can never install an unknown package.
 WELL_KNOWN = {"fastapi", "flask", "django", "starlette", "pydantic", "requests", "httpx",
               "sqlalchemy", "numpy", "pandas", "click", "jinja2"}
-SOURCE_BUDGET = 120_000  # characters of source sent to each agent
-TEST_TIMEOUT = 300.0
-INSTALL_TIMEOUT = 600.0
-AGENT_TIMEOUT = 60.0
-MAX_GROUPS = 8  # distinct bugs tested per check
-MAX_TRIES = 3  # fixes tried per bug
-MAX_HISTORY = 30  # checks kept per workspace
+SOURCE_BUDGET = settings.MAX_FILE_SIZE  # largest file an agent reads, in characters
+PART_BUDGETS = (settings.PART_SIZE, 2 * settings.PART_SIZE, SOURCE_BUDGET)
+# small parts are answered sooner and read better
+MAX_PARTS = settings.MAX_PARTS
+CONTEXT_BUDGET = 2 * settings.PART_SIZE
+PART_CONTEXT = settings.PART_SIZE // 2  # code that a part of a larger project uses
+TEST_TIMEOUT = settings.TEST_S
+INSTALL_TIMEOUT = settings.INSTALL_S
+EXPLAIN_TIMEOUT = 12.0
+AGENT_TRIES = settings.AGENT_TRIES  # a try that goes wrong is dropped after a few seconds
+MAX_GROUPS = settings.MAX_BUGS  # distinct bugs tested per check
+MAX_TRIES = settings.FIXES_PER_BUG  # fixes tried per bug
+MAX_REPAIRS = settings.MAX_BUGS  # fixes sent back once because their edits did not match the code
+MAX_COMMITS = settings.MAX_COMMITS
+MAX_HISTORY = settings.CHECKS_KEPT  # checks kept per workspace
+SCOPE = 2  # raised when checks learn to read more, so projects get one full check again
+NO_TESTS = "Antibody can't run tests for this kind of file, so read the fix before using it"
 # Limits for a hosted Antibody, where strangers share one machine and one AI bill.
-HOSTED_WORKSPACES = 10
-HOSTED_CHECKS_PER_DAY = 20
-HOSTED_REPO_KB = 200_000
+HOSTED_WORKSPACES = settings.ACCOUNT_WORKSPACES
+HOSTED_CHECKS_PER_DAY = settings.ACCOUNT_CHECKS
+HOSTED_REPO_KB = settings.ACCOUNT_REPO_MB * 1000
 
 FOCUS = [
     "Compare the new code with what its names, callers and comments say it should do.",
@@ -76,12 +92,6 @@ def _rmtree(path: Path) -> None:
         shutil.rmtree(path, onexc=writable_then_retry)
 
 
-def is_test_file(path: str) -> bool:
-    p = PurePosixPath(path)
-    return (p.name.startswith("test_") or p.name.endswith("_test.py") or p.name == "conftest.py"
-            or "tests" in p.parts[:-1] or "test" in p.parts[:-1])
-
-
 def guess_packages(sources: list[str]) -> list[str]:
     """Well-known packages that these files import."""
     found = {m for s in sources
@@ -91,20 +101,21 @@ def guess_packages(sources: list[str]) -> list[str]:
     return sorted(found)
 
 
-def _reviewable(path: str) -> bool:
-    return path.endswith(".py") and not SKIP_DIRS.intersection(PurePosixPath(path).parts)
-
-
 # ---- agents
 
 
-def split_files(files: dict[str, str | None], most: int, budget: int = SOURCE_BUDGET
-                ) -> tuple[list[dict[str, str]], list[str]]:
-    """Pack files into at most `most` batches of `budget` characters. Returns (batches, left out)."""
+TEST_FOCUS = "The project's own tests fail. Find the bug in the code that makes them fail."
+
+
+def split_files(files: dict[str, str | None], most: int, budget: int = SOURCE_BUDGET,
+                largest: int = 0) -> tuple[list[dict[str, str]], list[str]]:
+    """Pack files into at most `most` batches of `budget` characters. Returns (batches, left out).
+
+    A file over the budget, but not over `largest`, gets a batch of its own."""
     batches: list[dict[str, str]] = []
     left_out = []
     for path, text in files.items():
-        if text is None or len(text) > budget:
+        if text is None or len(text) > max(budget, largest):
             left_out.append(path)
             continue
         for b in batches:
@@ -187,18 +198,20 @@ def group_findings(findings: list[dict], sources: dict[str, str]) -> tuple[list[
     return groups, bad
 
 
-def build_prompt(primary: dict[str, str], context: dict[str, str], diff: str, tests: dict,
-                 focus: str) -> str:
+def build_prompt(primary: dict[str, str], context: dict[str, str], diff: str, tests: dict | None,
+                 focus: str, test_with: dict[str, str] | None = None) -> str:
     parts = [f"Focus hint: {focus}"]
     if diff:
         parts.append(f"\n## What changed since the last check\n```diff\n{diff}\n```")
-    if tests["failing"]:
+    if tests and tests["failing"]:
         parts.append("\n## Failing tests\n" + "\n".join(tests["failing"][:20])
                      + "\n" + tests["output"])
     for title, files in (("Files to review", primary), ("Other project files (context)", context)):
         if files:
             parts.append(f"\n## {title}")
-            parts += [f"### {p}\n```python\n{src}\n```" for p, src in files.items()]
+            for p, src in files.items():
+                hint = (test_with or {}).get(p)
+                parts.append(f"### {p}{f' ({hint})' if hint else ''}\n```{fence(p)}\n{src}\n```")
     return "\n".join(parts)
 
 
@@ -216,6 +229,15 @@ def _read_junit(data: bytes) -> dict[str, str]:
     return out
 
 
+def has_pytest_settings(root: Path) -> bool:
+    for name, mark in (("pytest.ini", ""), (".pytest.ini", ""), ("pyproject.toml", "[tool.pytest"),
+                       ("tox.ini", "[pytest]"), ("setup.cfg", "[tool:pytest]")):
+        f = root / name
+        if f.is_file() and mark in f.read_text("utf-8", "replace"):
+            return True
+    return False
+
+
 async def run_pytest(python: Path, root: Path, extra_path: list[str],
                      target: str | None = None) -> dict:
     """Run pytest in root with no secrets in the environment. cases is None if it could not run."""
@@ -229,20 +251,16 @@ async def run_pytest(python: Path, root: Path, extra_path: list[str],
                PYTHONPATH=os.pathsep.join(str((root / p).resolve()) for p in extra_path))
     args = [str(python), "-m", "pytest", "-q", "--tb=short", "-p", "no:cacheprovider",
             f"--basetemp={(scratch / 'tmp').resolve()}", f"--junitxml={report.resolve()}"]
+    if not has_pytest_settings(root):
+        # Else pytest looks in the folders above, finds Antibody's own settings, and names each
+        # test after the folder of this copy, so the copies could not be compared.
+        (scratch / "pytest.ini").write_text("[pytest]\n", "utf-8")
+        args += ["-c", str((scratch / "pytest.ini").resolve()), f"--rootdir={root.resolve()}"]
     if target:
         args.append(target)
-    timed_out = False
     with open(log, "wb") as f:  # a file, so a child process left behind cannot block us
-        proc = await asyncio.create_subprocess_exec(
-            *args, cwd=str(root), env=env, stdin=asyncio.subprocess.DEVNULL, stdout=f, stderr=f)
-        try:
-            await asyncio.wait_for(proc.wait(), timeout=TEST_TIMEOUT)
-        except asyncio.TimeoutError:
-            timed_out = True
-        finally:
-            if proc.returncode is None:
-                proc.kill()
-                await proc.wait()
+        timed_out = await run_family(*args, cwd=str(root), env=env, stdout=f, stderr=f,
+                                     timeout=TEST_TIMEOUT)
     output = log.read_text(encoding="utf-8", errors="replace")[-3000:]
     cases = None
     if not timed_out and report.exists():
@@ -266,7 +284,21 @@ def summarize_tests(run: dict) -> dict:
     else:
         status = "failed" if failing else "passed"
     return {"status": status, "passed": passed, "failing": failing,
-            "output": run["output"] if status in ("failed", "error") else ""}
+            "not_run": run.get("not_run", []),
+            "output": run["output"] if status in ("failed", "error") or run.get("not_run") else ""}
+
+
+def merge_runs(runs: list[tuple[str, dict]]) -> dict:
+    """The runs of several test tools as one, naming the tools that could not run."""
+    if not runs:
+        return {"cases": {}, "output": "", "timed_out": False, "not_run": []}
+    ran = [r["cases"] for _, r in runs if r["cases"] is not None]
+    cases = {k: v for c in ran for k, v in c.items()} if ran else None
+    loud = [f"{name}:\n{r['output']}" if len(runs) > 1 else r["output"] for name, r in runs
+            if r["cases"] is None or any(v in ("fail", "error") for v in r["cases"].values())]
+    return {"cases": cases, "output": "\n\n".join(loud),
+            "timed_out": cases is None and any(r["timed_out"] for _, r in runs),
+            "not_run": [name for name, r in runs if r["cases"] is None] if ran else []}
 
 
 def _single(run: dict) -> str:
@@ -274,6 +306,14 @@ def _single(run: dict) -> str:
     if "fail" in states:
         return "fail"
     return "pass" if states == {"pass"} else "error"
+
+
+def _is_json(text: str) -> bool:
+    try:
+        json.loads(text)
+        return True
+    except ValueError:
+        return False  # settings files often have comments
 
 
 def judge(before: str | None, after: str | None, base: dict | None, fixed: dict | None
@@ -325,9 +365,10 @@ def pull_request_text(finding: dict) -> tuple[str, str]:
     parts = [_quiet(finding["why"]), f"**Where:** `{finding['path']}`, line {finding['line']}",
              f"**How it was checked:** {finding['proof']}."]
     if finding["test"].strip():
+        lang = "python" if finding["path"].endswith(".py") else "ts"
         fence = "`" * max(3, 1 + max(map(len, re.findall("`+", finding["test"])), default=0))
         parts.append("<details><summary>The test the agent wrote</summary>\n\n"
-                     f"{fence}python\n{finding['test'].strip()}\n{fence}\n\n</details>")
+                     f"{fence}{lang}\n{finding['test'].strip()}\n{fence}\n\n</details>")
     parts.append("Found by Antibody. Please review it before merging.")
     return f"Fix: {title}", "\n\n".join(p for p in parts if p)
 
@@ -347,6 +388,8 @@ class Workspaces:
         self.opening: set[tuple[str, str]] = set()  # pull requests being created
         self.tasks: set[asyncio.Task] = set()
         self.slots = asyncio.Semaphore(2)  # checks at once, shared by all accounts
+        # Test runs at once, also shared: more only makes each of them slower.
+        self.runs = asyncio.Semaphore(settings.TESTS_AT_ONCE)
         self._accounts: dict[int, Workspaces] = {}
 
     def for_account(self, github: GitHub, user_id: int) -> "Workspaces":
@@ -423,6 +466,26 @@ class Workspaces:
                 pass  # this account can't open it: show the rest without an example
         return sorted(out, key=lambda w: (w["example"], -w["created"]))
 
+    def public_example(self) -> dict | None:
+        """The latest check of the example repo by any account, for visitors who are not signed in.
+
+        Only for a repo that is public on GitHub, and without anything about who checked it."""
+        found = []
+        name = self.example.replace("/", "__")
+        for p in self.root.glob("*/*/workspace.json") if self.example else ():
+            if p.parent.name.lower() != name.lower():
+                continue
+            try:
+                ws = json.loads(p.read_text("utf-8"))
+            except (OSError, ValueError):
+                continue
+            if ws.get("private") is False and (ws.get("result") or {}).get("agents"):
+                found.append(ws)
+        if not found:
+            return None
+        best = max(found, key=lambda w: (w["result"]["complete"], w["result"]["checked_at"]))
+        return {**{k: best[k] for k in ("id", "repo", "branch", "result")}, "example": True}
+
     async def add(self, repo: str, trusted: bool) -> dict:
         repo = re.sub(r"^https://github\.com/|(\.git)?/?$", "", repo.strip())
         if not REPO_RE.match(repo):
@@ -450,6 +513,7 @@ class Workspaces:
         d = await self._dir(ws_id)
         if self.sandbox:
             await self.sandbox.remove(self._volume(d))
+            await self.sandbox.remove(f"{self._volume(d)}-js")
         await asyncio.to_thread(_rmtree, d)
 
     # history
@@ -547,7 +611,9 @@ class Workspaces:
         return await self.github.user()
 
     # checking
-    async def start(self, ws_id: str, again: bool = False) -> None:
+    async def start(self, ws_id: str, again: bool = False, commits: int | None = None,
+                    whole: bool = False) -> None:
+        """commits: read only what the last few commits changed. whole: read the entire repo."""
         ws = await self.get(ws_id)
         if ws_id in self.jobs:
             raise WorkspaceError("This project is already being checked")
@@ -558,12 +624,13 @@ class Workspaces:
             if len(self.started) >= HOSTED_CHECKS_PER_DAY:
                 raise WorkspaceError(f"You can run {HOSTED_CHECKS_PER_DAY} checks a day")
             self.started.append(time.time())
-        self.jobs[ws_id] = {"step": "pull", "detail": "", "started": time.time()}
-        task = asyncio.create_task(self._job(ws_id, ws, again))
+        self.jobs[ws_id] = {"steps": {}, "started": time.time()}
+        task = asyncio.create_task(self._job(ws_id, ws, again, commits, whole))
         self.tasks.add(task)
         task.add_done_callback(self.tasks.discard)
 
-    async def _job(self, ws_id: str, ws: dict, again: bool) -> None:
+    async def _job(self, ws_id: str, ws: dict, again: bool, commits: int | None,
+                   whole: bool) -> None:
         d = await self._dir(ws_id)
         try:
             if self.slots.locked():
@@ -571,11 +638,11 @@ class Workspaces:
             async with self.slots:
                 # Fresh from GitHub: a repo can be renamed, or stop being open to this account.
                 ws.update(await self.repo_info(ws["repo"]))
-                result = await self.check(ws, d, again)
-            if result["head"] != (ws["result"] or {}).get("head") or again or not ws["last_checked"]:
+                result = await self.check(ws, d, again, commits, whole)
+            if result["head"] != (ws["result"] or {}).get("head") or again or commits or whole or not ws["last_checked"]:
                 self._remember(d, result)
             ws["result"], ws["error"] = result, None
-            if result["complete"]:
+            if result["complete"] and not result.get("partial"):
                 ws["last_checked"] = result["head"]
         except WorkspaceError as e:
             ws["error"] = str(e)
@@ -589,9 +656,10 @@ class Workspaces:
                 pass  # a file still open on Windows; the next check clears it
             self.jobs.pop(ws_id, None)
 
-    def _step(self, ws: dict, step: str, detail: str = "") -> None:
+    def _step(self, ws: dict, step: str, detail: str = "", done: bool = False) -> None:
+        """Several steps can be running at the same time."""
         if ws["id"] in self.jobs:
-            self.jobs[ws["id"]].update(step=step, detail=detail)
+            self.jobs[ws["id"]]["steps"][step] = {"detail": detail, "done": done}
 
     def _live(self, ws: dict, **info) -> None:
         if ws["id"] in self.jobs:
@@ -641,10 +709,11 @@ class Workspaces:
                 wants += [x for x in extras.get(name, []) if isinstance(x, str)]
         if not reqs and not projects:
             wants = guess_packages([(repo / f).read_text("utf-8", "replace")
-                                    for f in files if _reviewable(f)])
+                                    for f in files if f.endswith(".py") and reviewable(f)])
         if self.sandbox:
             lines = [ln for f in reqs for ln in (repo / f).read_text("utf-8", "replace").splitlines()]
             packages, refused = safe_requirements(lines + wants[2 * len(reqs):])
+            await self.sandbox.ready()
             return await self._setup_sandbox(d, packages, refused, paths)
         stamp = hashlib.sha256(b"\0".join([str(wants).encode()] + [
             (repo / f).read_bytes() for f in reqs + projects])).hexdigest()
@@ -694,10 +763,11 @@ class Workspaces:
 
     async def _pytest(self, python: Path, root: Path, paths: list[str],
                       target: str | None = None) -> dict:
-        if not self.sandbox:
-            return await run_pytest(python, root, paths, target)
-        report, output, timed_out = await self.sandbox.pytest(str(python), root, paths, target,
-                                                              TEST_TIMEOUT)
+        async with self.runs:
+            if not self.sandbox:
+                return await run_pytest(python, root, paths, target)
+            report, output, timed_out = await self.sandbox.pytest(
+                str(python), root, paths, target, TEST_TIMEOUT)
         cases = None
         if report and not timed_out:
             try:
@@ -706,9 +776,51 @@ class Workspaces:
                 pass
         return {"cases": cases, "output": output, "timed_out": timed_out}
 
+    async def _setup_js(self, d: Path, packages: list[JsPackage]) -> str:
+        """Install npm packages once per set of versions. Returns the problem, or ""."""
+        refused = [x for p in packages for x in p.refused]
+        notes = [f"not installed, for safety: {', '.join(refused)[:300]}"] if refused else []
+        folder, marker, want = d / "node", d / "node-stamp", stamp(packages)
+        volume = f"{self._volume(d)}-js"
+        if self.sandbox:
+            await self.sandbox.ready(NODE_IMAGE)
+        if not (marker.exists() and marker.read_text("utf-8") == want
+                and (await self.sandbox.has(volume) if self.sandbox else folder.is_dir())):
+            marker.unlink(missing_ok=True)
+            await asyncio.to_thread(_rmtree, folder)
+            folder.mkdir(parents=True)
+            if self.sandbox:
+                failed = ""
+                if stage(packages, folder):
+                    failed = await self.sandbox.install_node(volume, folder, INSTALL_TIMEOUT)
+                else:
+                    await _exec("docker", "volume", "create", volume, timeout=60.0)
+            else:
+                failed = await install_here(packages, folder, _safe_env(), INSTALL_TIMEOUT)
+            if failed:
+                notes.append(failed)
+            else:
+                marker.write_text(want, "utf-8")
+        return "; ".join(notes)
+
+    async def _js_test(self, d: Path, root: Path, packages: list[JsPackage], package: JsPackage,
+                       runner: str, targets: list[str] = (), alone: bool = False) -> dict:
+        """alone: nothing else is running, so the tool may use more of the processor."""
+        targets = [package.relative(t) for t in targets]
+        place = "/work" if package.root == "." else f"/work/{package.root}"
+        async with self.runs:
+            if not self.sandbox:
+                return await test_here(root, package, runner, targets, TEST_TIMEOUT,
+                                       max(2, (os.cpu_count() or 4) // 2) if alone else 2)
+            report, output, timed_out = await self.sandbox.node_tests(
+                f"{self._volume(d)}-js", root, package.root,
+                [f"{i}={p.root}" for i, p in enumerate(packages)],
+                command(runner, "/tmp/report", package.node_tests, targets), test_env(2), TEST_TIMEOUT)
+        return finish(report, output, timed_out, runner, [place, "/work"])
+
     async def _changed(self, repo: Path, base: str | None, head: str, tracked: list[str]
                        ) -> tuple[list[str], str]:
-        """Python files to review and their diff. Without a base: all, newest work first."""
+        """Files to review and their diff. Without a base: all, newest work first."""
         if base:
             out = await self.github.git("diff", "--name-only", "-z", "--diff-filter=d", base, head, cwd=repo)
             files = [f for f in out.split("\0") if f in tracked]
@@ -717,27 +829,46 @@ class Workspaces:
         recent = await self.github.git("log", "-n", "200", "--name-only", "-z", "--format=", cwd=repo)
         order = {f: i for i, f in reversed(list(enumerate(
             x.strip("\n") for x in recent.split("\0"))))}
-        return sorted(tracked, key=lambda f: (is_test_file(f), order.get(f, 10**6), f)), ""
+        return sorted(tracked, key=lambda f: (rank(f), is_test_file(f), order.get(f, 10**6), f)), ""
 
-    async def check(self, ws: dict, d: Path, again: bool = False) -> dict:
+    async def _holds(self, repo: Path, *args: str) -> bool:
+        try:
+            await self.github.git(*args, cwd=repo)
+            return True
+        except WorkspaceError:
+            return False
+
+    async def check(self, ws: dict, d: Path, again: bool = False, commits: int | None = None,
+                    whole: bool = False) -> dict:
         t0 = time.time()
         repo, work = d / "repo", d / "work"
         self._step(ws, "pull")
-        if self.sandbox:
-            await self.sandbox.ready()
         head = await self._pull(ws, repo)
         previous = ws.get("result") or {}
-        base = ws["last_checked"]
+        # A check from before all file types were read says nothing about most of the project.
+        base = ws["last_checked"] if previous.get("scope") == SCOPE and not whole else None
         if base and base == head and again:
             base = previous.get("base")  # look at the same commits once more
-        if base:
-            try:
-                await self.github.git("cat-file", "-e", f"{base}^{{commit}}", cwd=repo)
-            except WorkspaceError:
-                base = None  # history was rewritten
+        if base and not await self._holds(repo, "cat-file", "-e", f"{base}^{{commit}}"):
+            base = None  # history was rewritten
+        partial, moved = False, set()
+        if commits:
+            checked = base
+            line = (await self.github.git("rev-list", "--first-parent", "-n", str(commits + 1), head,
+                                          cwd=repo)).split()
+            base = line[commits] if len(line) > commits else None  # fewer commits: the whole project
+            # Older work nobody has read yet must still be read by the next normal check.
+            partial = bool(base) and not (checked and await self._holds(
+                repo, "merge-base", "--is-ancestor", base, checked))
+            if (before := previous.get("head")) and await self._holds(
+                    repo, "cat-file", "-e", f"{before}^{{commit}}"):
+                moved = set((await self.github.git("diff", "--name-only", "-z", before, head,
+                                                   cwd=repo)).split("\0"))
         result = {"base": base, "head": head, "checked_at": t0, "commits": [], "files": [],
                   "skipped": [], "tests": None, "setup_problem": "", "findings": [],
-                  "rejected": 0, "agents": None, "complete": True, "message": "", "map": None}
+                  "rejected": 0, "agents": None, "complete": True, "message": "", "map": None,
+                  "scope": SCOPE, "untested": "",
+                  "partial": partial, "last_commits": commits if base and commits else None}
 
         files: list[str] = []
 
@@ -747,150 +878,405 @@ class Workspaces:
             new = [(f["path"], f["line"]) for f in result["findings"]]
             result["findings"] += [
                 {**f, "earlier": True} for f in previous.get("findings", [])
-                if (same_code or (base and f["path"] in tracked and f["path"] not in files))
+                if not (f.get("untested") and result["complete"]) and (same_code or (base and f["path"] in tracked
+                                      and f["path"] not in files and f["path"] not in moved))
                 and not any(p == f["path"] and abs(line - f["line"]) <= 3 for p, line in new)]
             result.update(message=message, seconds=round(time.time() - t0, 1))
             return result
 
         all_files = [f for f in (await self.github.git("ls-files", "-z", cwd=repo)).split("\0") if f]
-        tracked = [f for f in all_files if _reviewable(f)]
 
-        def read(f: str) -> str | None:
-            try:
-                return (repo / f).read_text(encoding="utf-8")
-            except (UnicodeDecodeError, OSError):
-                return None
+        def load() -> dict[str, str]:
+            found = {}
+            for f in all_files:
+                path = repo / f
+                if reviewable(f) and path.is_file() and path.stat().st_size < 2_000_000:
+                    if (text := readable(path.read_bytes())) is not None:
+                        found[f] = text
+            return found
 
+        texts = await asyncio.to_thread(load)
+        read = texts.get
+        tracked = list(texts)
         if tracked:
-            code = {f: s for f in tracked if not is_test_file(f) and (s := read(f)) is not None}
+            code = {f: s for f, s in texts.items() if is_code(f) and not is_test_file(f)}
             result["map"] = await asyncio.to_thread(build_map, code)
 
-        if base == head:
+        if base == head and not commits:
             # Nothing new: keep showing what the last check found.
             return {**(previous or result), "checked_at": t0, "complete": True,
                     "map": result["map"],
                     "message": "No new commits since the last check."}
-        log = await self.github.git("log", "-n", "10", "--format=%h%x1f%s%x1f%an",
+        log = await self.github.git("log", "-n", str(max(10, commits or 0)), "--format=%h%x1f%s%x1f%an",
                          f"{base}..{head}" if base else head, cwd=repo)
         result["commits"] = [dict(zip(("sha", "subject", "author"), ln.split("\x1f")))
                              for ln in log.splitlines()]
         if not tracked:
-            return done("This project has no Python files. Workspaces only check Python for now.")
+            return done("This project has no files that can be read as text.")
         files, diff = await self._changed(repo, base, head, tracked)
         if not files:
-            return done("The new commits don't change any Python files.")
+            return done("The new commits don't change any files that can be reviewed.")
 
-        batches, result["skipped"] = split_files({f: read(f) for f in files}, self.n)
+        to_read = files if base or all(map(is_test_file, files)) else [
+            f for f in files if not is_test_file(f)]  # fixes never change tests
+        for budget in PART_BUDGETS:
+            batches, result["skipped"] = split_files({f: read(f) for f in to_read}, MAX_PARTS,
+                                                     budget, SOURCE_BUDGET)
+            if all(len(read(f)) > SOURCE_BUDGET for f in result["skipped"]):
+                break
+        if not base:  # code we could not read, such as generated files squeezed onto long lines
+            result["skipped"] += [f for f in all_files if f not in texts and is_code(f) and reviewable(f)]
         sources = {f: s for b in batches for f, s in b.items()}
         result["files"] = list(sources)
-        # Other files help as context, when everything to review fits in one batch.
-        context: dict[str, str] = {}
+        # Other files help as context: all that fit, or the code that each part uses.
+        contexts: list[dict[str, str]] = [{} for _ in batches]
         if len(batches) == 1:
-            others = {f: read(f) for f in tracked if f not in files and not is_test_file(f)}
-            room = SOURCE_BUDGET - sum(map(len, sources.values()))
-            context = (split_files(others, 1, room)[0] or [{}])[0]
-            sources.update(context)
+            others = {f: read(f) for f in sorted(tracked, key=is_test_file) if f not in batches[0]}
+            contexts = split_files(others, 1, CONTEXT_BUDGET)[0] or [{}]
+            sources.update(contexts[0])
+        else:
+            for b, context in zip(batches, contexts):
+                used = {to: read(to) for start, to in result["map"]["edges"]
+                        if start in b and to not in b and to in texts}
+                context.update((split_files(used, 1, PART_CONTEXT)[0] or [{}])[0])
+                sources.update(context)
 
         # The page draws this while the check is still running.
         self._live(ws, map=result["map"], reviewing=result["files"], new_only=bool(base))
-        self._step(ws, "setup")
-        python, paths, result["setup_problem"] = await self._setup(d, repo, all_files)
-
-        self._step(ws, "tests")
-        await asyncio.to_thread(_rmtree, work)
+        self._step(ws, "pull", done=True)
+        tests = {f: s for f, s in texts.items() if is_test_file(f)}
+        packages = find_packages(repo, all_files, tests) if any(is_js(f) for f in tracked) else []
+        python, paths = Path(sys.executable), ["."]
+        # Every test tool the project has: (name to show, "py" or "js", how to run it)
+        suites: list[tuple] = []
+        base_runs: list[dict] = []
+        broken: dict[str, str] = {}  # "py" or "js" -> why its tests can't run here
 
         async def make_copy(name: str) -> Path:
             await asyncio.to_thread(shutil.copytree, repo, work / name,
-                                    ignore=shutil.ignore_patterns(".git"))
+                                    ignore=shutil.ignore_patterns(".git", "node_modules"))
+            if packages and not self.sandbox:
+                await asyncio.to_thread(link_packages, work / name, packages, d / "node")
             return work / name
 
-        run = await self._pytest(python, await make_copy("original"), paths)
-        base_cases = run["cases"]
-        result["tests"] = summarize_tests(run)
+        async def set_up(kind: str) -> str:
+            nonlocal python, paths
+            try:
+                if kind == "js":
+                    return await self._setup_js(d, packages)
+                python, paths, problem = await self._setup(d, repo, all_files)
+                return problem
+            except WorkspaceError as e:
+                broken[kind] = str(e)  # the code can still be read
+                return ""
+
+        async def prepare() -> None:
+            """Install the packages and run the project's own tests, while the agents read."""
+            self._step(ws, "setup")
+            kinds = [k for k, there in (("py", any(f.endswith(".py") for f in tracked)),
+                                        ("js", packages)) if there]
+            problems = await asyncio.gather(*(set_up(k) for k in kinds))
+            result["setup_problem"] = "; ".join(x for x in problems if x)
+            result["untested"] = next(iter(broken.values()), "")
+            self._step(ws, "setup", done=True)
+            if "py" in kinds:
+                suites.append(("pytest", "py", lambda root, alone=False: self._pytest(python, root, paths)))
+            for p in packages:
+                for tool in ([p.runner] if p.runner else []) + (["node"] if p.node_tests else []):
+                    where = "" if p.root == "." else f" in {p.root}"
+                    suites.append((LABEL[tool] + where, "js", lambda root, alone=False, p=p, tool=tool:
+                                   self._js_test(d, root, packages, p, tool, alone=alone)))
+            suites[:] = [x for x in suites if x[1] not in broken]
+            self._step(ws, "tests", ", ".join(x[0] for x in suites))
+            await asyncio.to_thread(_rmtree, work)
+            first = await make_copy("original")
+            base_runs.extend(await asyncio.gather(*(start(first, True) for _, _, start in suites)))
+            if suites or not broken:
+                result["tests"] = summarize_tests(merge_runs(
+                    [(x[0], run) for x, run in zip(suites, base_runs)]))
+            self._step(ws, "tests", done=True)
+
+        def test_hint(f: str) -> str:
+            if is_test_file(f):
+                return ""
+            if f.endswith(".py"):
+                return "test with pytest"
+            if is_js(f):
+                return {"node": "test with node:test", "vitest": "test with vitest"}.get(
+                    runner_for(f, packages, tests), "test with jest")
+            return 'leave "test" empty'
+
+        hints = {f: test_hint(f) for f in sources}
 
         if not self.has_key():
+            await prepare()
             result["complete"] = False
             return done("The agents need FIREWORKS_API_KEY in .env, so only the project's own "
                         "tests ran.")
         if not any(not is_test_file(f) for f in sources) or not batches:
+            await prepare()
             return done("Only test files changed, so there was nothing to review.")
 
-        self._step(ws, "agents", f"0 of {self.n} agents finished")
         system = PROMPT_PATH.read_text(encoding="utf-8")
         findings: list[dict] = []
         errors: list[str] = []
         finished = 0
+        # Every part is read more than once, each time looking for other kinds of mistakes.
+        passes = max(min(2, self.n), -(-self.n // len(batches)))
+        asked = passes * len(batches)
+
+        async def ask(user: str, agent: int) -> list[dict]:
+            for left in reversed(range(AGENT_TRIES)):
+                try:
+                    text = await self.llm.complete_json(self.model, system, user)
+                    return [{**f, "agent": agent} for f in parse_findings(text)]
+                except Exception as e:  # noqa: BLE001 - timeout, 429, network, bad reply
+                    if not left:
+                        raise
+                    if not isinstance(e, ValueError):
+                        await asyncio.sleep(1.0 * (AGENT_TRIES - left))
+            return []
 
         async def agent(i: int) -> None:
             nonlocal finished
-            user = build_prompt(batches[i % len(batches)], context, diff, result["tests"],
-                                FOCUS[i % len(FOCUS)])
+            part, turn = i % len(batches), i // len(batches)
+            user = build_prompt(batches[part], contexts[part], diff, None,
+                                " ".join(FOCUS[turn % len(FOCUS)::passes]), hints)
             try:
-                text, _, _ = await self.llm.complete(self.model, system, user,
-                                                     timeout=AGENT_TIMEOUT)
-                findings.extend({**f, "agent": i} for f in parse_findings(text))
-            except Exception as e:  # noqa: BLE001 - timeout, 429, network, bad reply
-                kind = "" if type(e) is ValueError else f"{type(e).__name__}: "
+                findings.extend(await ask(user, i))
+            except Exception as e:  # noqa: BLE001
+                kind = "" if isinstance(e, ValueError) else f"{type(e).__name__}: "
                 errors.append(f"{kind}{str(e)[:200]}")
             finished += 1
-            self._step(ws, "agents", f"{finished} of {self.n} agents finished")
+            self._step(ws, "agents", f"{finished} of {asked} agents finished")
 
-        await asyncio.gather(*(agent(i) for i in range(self.n)))
-        result["agents"] = {"asked": self.n, "failed": len(errors),
+        async def repair(f: dict) -> dict:
+            """Ask once more for a fix whose edits are not in the code word for word."""
+            files = {e.path: sources[e.path] for e in f["edits"] if e.path in sources}
+            if not files or locate(f, sources):
+                return f
+            old = json.dumps({**{k: f[k] for k in ("title", "why", "severity", "test")},
+                              "edits": [e.to_dict() for e in f["edits"]]}, ensure_ascii=False)
+            user = build_prompt(files, {}, "", None, "Return this one finding again, corrected. "
+                                'An "old" text in it is not in the file exactly once. Copy it from '
+                                "the file character for character, and drop the finding if the bug "
+                                f"is not really there.\n{old}", hints)
+            try:
+                return next((g for g in await ask(user, f["agent"]) if locate(g, sources)), f)
+            except Exception:  # noqa: BLE001
+                return f
+
+        async def read_code() -> None:
+            self._step(ws, "agents", f"0 of {asked} agents finished")
+            await asyncio.gather(*(agent(i) for i in range(asked)))
+            findings[:MAX_REPAIRS] = await asyncio.gather(*(
+                repair(f) for f in sorted(findings, key=lambda f: bool(locate(f, sources)))[:MAX_REPAIRS]))
+            self._step(ws, "agents", done=True)
+
+        async def explain_failures() -> None:
+            """Agents that also see which of the project's tests fail, and what those tests do."""
+            failing = " ".join(result["tests"]["failing"])
+            shown = {f: t for f, t in tests.items() if PurePosixPath(f).name.split(".")[0] in failing}
+            shown = (split_files(shown, 1, PART_CONTEXT)[0] or [{}])[0]
+            words = " ".join(shown.values())
+            parts = sorted(range(len(batches)), key=lambda n: -sum(
+                PurePosixPath(f).name.split(".")[0] in words for f in batches[n]))[:2]
+
+            async def one(i: int) -> None:
+                part = parts[i % len(parts)]
+                user = build_prompt(batches[part], {**contexts[part], **shown}, diff,
+                                    result["tests"], TEST_FOCUS, hints)
+                for f in await ask(user, asked + i):
+                    extra.append(await repair(f))
+
+            _, late = await asyncio.wait([asyncio.create_task(one(i)) for i in range(4)],
+                                         timeout=EXPLAIN_TIMEOUT)
+            for task in late:
+                task.cancel()
+            await asyncio.gather(*late, return_exceptions=True)
+
+        def kind_of(path: str) -> str:
+            return "py" if path.endswith(".py") else "js" if is_js(path) else ""
+
+        async def before_tests(fixes: list[dict]) -> None:
+            """Run the fixes' own tests on the code as it is: f["before"] is what each one said.
+
+            A test that passes here proves nothing, so most bad ideas end before anything is spent
+            on them. One run covers every Vitest or Jest test of a package."""
+            original = await make_copy(f"before-{uuid.uuid4().hex[:8]}")
+            jobs = []
+            together: dict[tuple, list[dict]] = {}
+
+            async def single(f: dict, start) -> None:
+                f["before"] = _single(await start)
+
+            async def shared(package: JsPackage, tool: str, group: list[dict]) -> None:
+                run = await self._js_test(d, original, packages, package, tool,
+                                          [f["test_file"] for f in group], alone=True)
+                for f in group:
+                    mark = PurePosixPath(f["test_file"]).name
+                    f["before"] = _single({"cases": {
+                        k: v for k, v in (run["cases"] or {}).items() if mark in k}})
+
+            for f in fixes:
+                kind = kind_of(f["path"])
+                f["before"], f["test_file"] = None, ""
+                if not kind:
+                    f["test"] = ""
+                if not f["test"].strip() or kind in broken:
+                    continue
+                mark = uuid.uuid4().hex[:8]
+                if kind == "py":
+                    f["test_file"] = name = f"test_antibody_{mark}.py"
+                    jobs.append(single(f, self._pytest(python, original, paths, name)))
+                else:
+                    package = package_of(f["path"], packages)
+                    f["tool"] = tool = "node" if uses_node_test(f["test"]) else package.runner or "node"
+                    f["test_file"] = name = test_path(f["path"], mark, f["test"], tool)
+                    if tool == "node":  # quick to start, and its report does not name files
+                        jobs.append(single(f, self._js_test(d, original, packages, package, tool, [name])))
+                    else:
+                        together.setdefault((package.root, tool), []).append(f)
+                (original / name).write_text(f["test"], encoding="utf-8")
+            jobs += [shared(package_of(g[0]["path"], packages), tool, g)
+                     for (_, tool), g in together.items()]
+            await asyncio.gather(*jobs)
+
+        def candidates(groups: list[list[dict]]) -> list[dict]:
+            return [f for g in groups[:MAX_GROUPS] for f in g[:MAX_TRIES]]
+
+        extra: list[dict] = []
+        preparing = asyncio.create_task(prepare())
+        try:
+            await read_code()
+            await preparing
+        finally:
+            preparing.cancel()  # only still running when something above failed
+            await asyncio.gather(preparing, return_exceptions=True)
+        # Try the tests of the first answers while a few more agents look at the failing tests.
+        early = [before_tests(candidates(group_findings(findings, sources)[0]))]
+        if result["tests"] and result["tests"]["failing"]:
+            early.append(explain_failures())
+        await asyncio.gather(*early)
+        findings += extra
+        result["agents"] = {"asked": asked, "failed": len(errors), "model": self.model,
                             "error": errors[0] if errors else ""}
-        if len(errors) == self.n:
+        if len(errors) == asked:
             result["complete"] = False
             return done("None of the agents could answer, so the code was not reviewed.")
+        if broken:
+            result["complete"] = False  # the next check starts over, with tests
 
         groups, result["rejected"] = group_findings(findings, sources)
-        self._step(ws, "verify", f"testing {len(groups[:MAX_GROUPS])} possible fixes")
+        self._step(ws, "verify", f"testing {len(groups[:MAX_GROUPS])} possible fixes together")
         self._live(ws, suspects=[{k: g[0][k] for k in ("title", "path", "line")}
                                  for g in groups[:MAX_GROUPS]])
-        slots = asyncio.Semaphore(3)
 
-        async def try_fix(f: dict) -> dict:
-            name = f"fix-{uuid.uuid4().hex[:8]}"
-            root = await make_copy(name)
+        picked = candidates(groups)
+        await before_tests([f for f in picked if "before" not in f])
+        # Only fixes whose test notices the bug, or that have none, are worth trying.
+        tries = [[f for f in g[:MAX_TRIES] if f["before"] != "pass"] for g in groups[:MAX_GROUPS]]
+
+        async def edited_copy(f: dict) -> Path | None:
+            root = await make_copy(f"fix-{uuid.uuid4().hex[:8]}")
             try:
                 f["diff"] = apply_edits(root, f["edits"], allowed_prefix="")
                 for p in {e.path for e in f["edits"]}:
-                    ast.parse((root / p).read_text(encoding="utf-8"))
+                    if p.endswith(".py"):
+                        ast.parse((root / p).read_text(encoding="utf-8"))
+                    elif p.endswith(".json") and _is_json(texts[p]):
+                        json.loads((root / p).read_text(encoding="utf-8"))
             except (EditError, SyntaxError, ValueError):
-                return {**f, "status": "rejected"}
-            if not f["diff"]:
-                return {**f, "status": "rejected"}
-            before = after = None
-            if f["test"].strip():
-                test_name = f"test_antibody_{name[4:]}.py"
-                original = await make_copy(f"{name}-before")
-                for r in (original, root):
-                    (r / test_name).write_text(f["test"], encoding="utf-8")
-                before = _single(await self._pytest(python, original, paths, test_name))
-                after = _single(await self._pytest(python, root, paths, test_name))
-                (root / test_name).unlink()
-            fixed = (await self._pytest(python, root, paths))["cases"] if base_cases else None
-            status, proof = judge(before, after, base_cases, fixed)
+                return None
+            return root if f["diff"] else None
+
+        async def after_test(f: dict, root: Path) -> str | None:
+            """The fix's own test, with the fix."""
+            name = f["test_file"]
+            if not name:
+                return None
+            (root / name).write_text(f["test"], encoding="utf-8")
+            if kind_of(f["path"]) == "py":
+                run = await self._pytest(python, root, paths, name)
+            else:
+                run = await self._js_test(d, root, packages, package_of(f["path"], packages),
+                                          f["tool"], [name])
+            (root / name).unlink()
+            return _single(run)
+
+        def suites_for(fixes: list[dict]) -> list[tuple]:
+            # Python tests can't notice a JS fix and the other way round; anything else might matter.
+            kinds = {kind_of(e.path) for f in fixes for e in f["edits"]}
+            return [(n, start, base_runs[n]["cases"]) for n, (_, kind, start) in enumerate(suites)
+                    if base_runs[n]["cases"] and ("" in kinds or kind in kinds)]
+
+        async def project_tests(root: Path, mine: list[tuple], alone: bool = False) -> dict | None:
+            done_runs = await asyncio.gather(*(start(root, alone) for _, start, _ in mine))
+            runs = [(n, run["cases"]) for (n, _, _), run in zip(mine, done_runs)]
+            if all(c is None for _, c in runs):
+                return None
+            return {f"{n}:{k}": v for n, c in runs for k, v in (c or {}).items()}
+
+        def base_cases(mine: list[tuple]) -> dict:
+            return {f"{n}:{k}": v for n, _, c in mine for k, v in c.items()}
+
+        async def all_harmless(fixes: list[dict]) -> bool:
+            """True if the project's tests give the same results with all these fixes applied."""
+            if len(fixes) < 2 or not (mine := suites_for(fixes)):
+                return False
+            root = await make_copy(f"all-{uuid.uuid4().hex[:8]}")
+            try:
+                for f in fixes:
+                    apply_edits(root, f["edits"], allowed_prefix="")
+            except EditError:
+                return False
+            return await project_tests(root, mine, True) == base_cases(mine)
+
+        async def decide(f: dict, root: Path, before, after, harmless: bool) -> dict:
+            mine = suites_for([f])
+            base = base_cases(mine)
+            fixed = base if harmless else await project_tests(root, mine) if mine else None
+            status, proof = judge(before, after, base, fixed)
+            if status == "rejected" and "project's tests" in proof:
+                # Once more: a test that only fails now and then must not cost a good fix.
+                status, proof = judge(before, after, base, await project_tests(root, mine))
+            kind = kind_of(f["path"])
+            if status == "suggested" and kind in broken:
+                proof = f"not tested, so read it before using it. {broken[kind]}"
+                f["untested"] = True
+            elif status == "suggested" and not kind:
+                proof = NO_TESTS
             return {**f, "status": status, "proof": proof}
 
-        async def settle(group: list[dict]) -> dict | None:
-            """The first fix a test backs, else the first that does no harm."""
-            fallback = None
-            async with slots:
-                for f in group[:MAX_TRIES]:
-                    res = await try_fix(f)
-                    if res["status"] in ("proven", "tested"):
-                        fallback = res
-                        break
-                    if res["status"] == "suggested" and fallback is None:
-                        fallback = res
-            if fallback is None:
-                return None
-            return {"id": uuid.uuid4().hex[:8], "edits": [e.to_dict() for e in fallback["edits"]],
-                    **{k: fallback[k] for k in ("title", "why", "severity", "path", "line", "diff",
-                                                "test", "status", "proof")},
-                    "votes": len({f["agent"] for f in group})}
+        async def try_round(fixes: list[dict]) -> list[dict]:
+            copies = await asyncio.gather(*(edited_copy(f) for f in fixes))
+            alive = [(f, root) for f, root in zip(fixes, copies) if root]
+            # The project's tests run on all these fixes together while each one's own test runs.
+            harmless, *after = await asyncio.gather(
+                all_harmless([f for f, _ in alive]), *(after_test(f, root) for f, root in alive))
+            alive = [(f, root, f["before"], a) for (f, root), a in zip(alive, after) if a != "fail"]
+            return await asyncio.gather(*(decide(*x, harmless) for x in alive))
 
-        settled = await asyncio.gather(*(settle(g) for g in groups[:MAX_GROUPS]))
+        # For each bug: the first fix a test backs, else the first that does no harm.
+        open_groups = {n: g for n, g in enumerate(tries) if g}
+        best: dict[int, dict] = {}
+        for turn in range(MAX_TRIES):
+            fixes = [{**g[turn], "group": n} for n, g in open_groups.items() if len(g) > turn]
+            if not fixes:
+                break
+            for res in await try_round(fixes):
+                n = res.pop("group")
+                if res["status"] in ("proven", "tested"):
+                    best[n] = res
+                    open_groups.pop(n)
+                elif res["status"] == "suggested":
+                    best.setdefault(n, res)
+        settled = [None if n not in best else {
+            "id": uuid.uuid4().hex[:8], "edits": [e.to_dict() for e in best[n]["edits"]],
+            **{k: best[n][k] for k in ("title", "why", "severity", "path", "line", "diff",
+                                       "test", "status", "proof")},
+            "untested": best[n].get("untested", False),
+            "votes": len({f["agent"] for f in g})} for n, g in enumerate(groups[:MAX_GROUPS])]
         kept = [s for s in settled if s]
         result["rejected"] += len(settled) - len(kept)
         result["findings"] = sorted(kept, key=lambda s: ("proven", "tested", "suggested").index(s["status"]))

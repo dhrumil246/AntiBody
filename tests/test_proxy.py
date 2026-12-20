@@ -30,12 +30,12 @@ async def _shutdown(server, task):
 
 def test_forwards_to_upstream():
     async def go():
-        s, t = await _stub(8195, "hello")
-        p = Proxy(port=8194, upstream_port=8195)
+        s, t = await _stub(18195, "hello")
+        p = Proxy(port=18194, upstream_port=18195)
         await p.start()
         try:
             async with httpx.AsyncClient() as c:
-                r = await c.get("http://127.0.0.1:8194/anything?x=1")
+                r = await c.get("http://127.0.0.1:18194/anything?x=1")
             assert r.status_code == 200 and r.text == "hello"
             assert p.counters == {"total": 1, "failed": 0}
         finally:
@@ -47,19 +47,19 @@ def test_forwards_to_upstream():
 
 def test_switch_upstream_mid_stream_no_errors():
     async def go():
-        sa, ta = await _stub(8195, "a")
-        sb, tb = await _stub(8196, "b")
-        p = Proxy(port=8194, upstream_port=8195)
+        sa, ta = await _stub(18195, "a")
+        sb, tb = await _stub(18196, "b")
+        p = Proxy(port=18194, upstream_port=18195)
         await p.start()
         try:
             async with httpx.AsyncClient() as c:
                 async def one(i):
-                    r = await c.get("http://127.0.0.1:8194/")
+                    r = await c.get("http://127.0.0.1:18194/")
                     return r.status_code, r.text
 
                 tasks = [asyncio.create_task(one(i)) for i in range(200)]
                 for i in range(20):
-                    p.set_upstream(8196 if p.upstream_port == 8195 else 8195)
+                    p.set_upstream(18196 if p.upstream_port == 18195 else 18195)
                     await asyncio.sleep(0.005)
                 results = await asyncio.gather(*tasks)
             assert all(code == 200 and text in ("a", "b") for code, text in results)
@@ -75,12 +75,12 @@ def test_switch_upstream_mid_stream_no_errors():
 
 def test_dead_upstream_counts_failed_502():
     async def go():
-        p = Proxy(port=8194, upstream_port=8199)
+        p = Proxy(port=18194, upstream_port=18199)
         await p.start()
         try:
             t0 = time.time()
             async with httpx.AsyncClient() as c:
-                r = await c.get("http://127.0.0.1:8194/")
+                r = await c.get("http://127.0.0.1:18194/")
             assert r.status_code == 502
             assert p.counters == {"total": 1, "failed": 1}
             assert p.since(t0) == (1, 1)

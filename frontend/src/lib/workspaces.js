@@ -1,9 +1,9 @@
-// Steps of one check, in order; keys match antibody/workspaces.py.
+// Steps of one check; keys match antibody/workspaces.py. Agents read while packages install and tests run.
 export const STEPS = [
   ['pull', 'Getting the latest code from GitHub'],
+  ['agents', 'Agents are reading the code'],
   ['setup', "Installing the project's packages"],
   ['tests', "Running the project's own tests"],
-  ['agents', 'Agents are reading the code'],
   ['verify', 'Testing every fix on a separate copy'],
 ]
 

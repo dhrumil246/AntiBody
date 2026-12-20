@@ -1,3 +1,4 @@
+import { capital, count } from '../lib/site.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { fetchConfig, fetchIncidentWithRetry, pressBreak, recentIncidentEvents, useEventStream } from '../lib/api.js'
 import { applyEventsUpTo, liveEventToCanonical } from '../lib/replay.js'
@@ -9,6 +10,7 @@ import CustomerPhone from './CustomerPhone.jsx'
 import SoundToggle from './SoundToggle.jsx'
 import { Pill, Wordmark, fmtMs } from './ui.jsx'
 import ThemeToggle from './ThemeToggle.jsx'
+import BackLink from './BackLink.jsx'
 
 const INFECTED = new Set(['injected', 'detected', 'swarm', 'verified'])
 
@@ -120,7 +122,7 @@ export default function CommandCenter({ incidents = [], onHome, onReplays, onPla
         <Immune stage="idle" lanes={{}} interactive className="absolute inset-0" />
         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ground via-ground/[var(--wash)] to-transparent p-6 pt-24 sm:p-8 sm:pt-28">
           <h1 className="max-w-xl font-display text-4xl font-bold leading-[1.02] tracking-tight sm:text-5xl">
-            Healthy. Eight antibodies on patrol.
+            Healthy. {capital(count(config?.agents, 'agent'))} on patrol.
           </h1>
           <p className="mt-3 max-w-lg text-sm leading-relaxed text-ink/80">
             Every request on the right is a real customer journey checked against the shop's
@@ -161,9 +163,12 @@ export default function CommandCenter({ incidents = [], onHome, onReplays, onPla
 
       <header className="sticky top-0 z-30 border-b border-line bg-ground/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <button onClick={onHome} className="flex items-center gap-3" aria-label="Antibody home">
-            <Wordmark className="text-base" />
-          </button>
+          <div className="flex shrink-0 items-center gap-2 sm:gap-4">
+            <BackLink />
+            <button onClick={onHome} className="flex items-center gap-3" aria-label="Antibody home">
+              <Wordmark className="text-base" />
+            </button>
+          </div>
           <div className="flex items-center gap-2 sm:gap-3">
             <div className="hidden items-center gap-4 rounded-full border border-line bg-panel/70 px-3 py-1.5 font-mono text-xs tabular-nums lg:flex">
               <span className="text-teal">{live.rps.toFixed(1)} req/s</span>
@@ -213,7 +218,7 @@ export default function CommandCenter({ incidents = [], onHome, onReplays, onPla
                 st.stage === 'swapped'
                   ? `Healed in ${fmtMs((st.swapped?.t ?? 0) - (st.detected?.t ?? 0))}. The feature stays.`
                   : st.stage === 'unhealed'
-                    ? 'No patch passed all five gates. Rolled back.'
+                    ? 'No patch passed every gate. Rolled back.'
                     : null
               }
             />

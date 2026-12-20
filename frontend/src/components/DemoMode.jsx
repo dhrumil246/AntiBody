@@ -1,23 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import { fetchIncident, fetchIncidents } from '../lib/api.js'
+import { capital, count, typicalIncident, useSite } from '../lib/site.js'
+import BackLink from './BackLink.jsx'
 import ReplayTheater from './ReplayTheater.jsx'
 import { Pill, Wordmark, fmtMs } from './ui.jsx'
 
-const PREFERRED = 'inc-1797532372203-41132d'
-
-function pickIncident(list) {
-  if (list.find((i) => i.id === PREFERRED)) return PREFERRED
-  const healed = list.filter((i) => i.healed)
-  healed.sort((a, b) => {
-    const da = (a.timings.swapped ?? 0) - (a.timings.detect ?? 0)
-    const db = (b.timings.swapped ?? 0) - (b.timings.detect ?? 0)
-    return Math.abs(da - 2622) - Math.abs(db - 2622)
-  })
-  return healed[0]?.id || list[0]?.id
-}
-
-function demoCaption(st, _playhead, tl) {
+function demoCaption(st, tl, config) {
   switch (st.stage) {
     case 'idle':
       return `0 / A real bug is about to go live on ${tl?.title || 'a feature deploy'}.`
@@ -30,13 +19,13 @@ function demoCaption(st, _playhead, tl) {
     case 'detected':
       return `2 / Live traffic fails — detected in ${fmtMs((st.detected?.t ?? 0) - (st.injected?.t ?? 0))}.`
     case 'swarm':
-      return '3 / Eight ultra-fast agents race to write the patch — they never see the tests.'
+      return `3 / ${capital(count(config?.agents, 'fast agent'))} race to write the patch — they never see the tests.`
     case 'verified':
-      return '4 / Five gates: edits apply, public tests, failing journeys replay, feature tests, held-out tests.'
+      return `4 / ${capital(count(config?.gates, 'gate'))}: edits apply, public tests, failing journeys replay, feature tests, held-out tests.`
     case 'swapped':
       return `5 / Hot-swap in ${fmtMs((st.swapped?.t ?? 0) - (st.detected?.t ?? 0))} detect→swap. The feature stays. No rollback.`
     case 'unhealed':
-      return 'No candidate passed all five gates — rolled back to the previous live version.'
+      return 'No candidate passed every gate — rolled back to the previous live version.'
     default:
       return null
   }
@@ -70,8 +59,9 @@ function Intro() {
   )
 }
 
-function Proof({ incident }) {
-  const d2s = incident ? (incident.timings.swapped ?? 0) - (incident.timings.detect ?? 0) : 2622
+function Proof({ incident, saved }) {
+  const latest = useSite().benchmarks[0]
+  const d2s = incident.timings.swapped - incident.timings.detect
   return (
     <motion.div
       initial={{ opacity: 0, y: 18 }}
@@ -87,9 +77,9 @@ function Proof({ incident }) {
 
       <div className="mt-10 grid w-full max-w-4xl grid-cols-1 gap-4 sm:grid-cols-3">
         {[
-          ['57 / 60', 'healed · latest benchmark'],
+          ...(latest ? [[`${latest.healed} / ${latest.total}`, 'healed in the latest benchmark']] : []),
           [fmtMs(d2s), 'this incident · detect→swap'],
-          ['136 / 136', 'incidents replay offline'],
+          [saved, 'saved incidents to replay offline'],
         ].map(([num, label], i) => (
           <motion.div
             key={label}
@@ -123,6 +113,8 @@ export default function DemoMode({ onExit }) {
   const [phase, setPhase] = useState('intro')
   const [incident, setIncident] = useState(null)
   const [evidence, setEvidence] = useState(null)
+  const [saved, setSaved] = useState(0)
+  const { config } = useSite()
   const [error, setError] = useState(null)
   const timerRef = useRef(null)
 
@@ -150,10 +142,11 @@ export default function DemoMode({ onExit }) {
           }
         }
         if (!chosen) {
-          const id = pickIncident(list)
-          chosen = { item: list.find((i) => i.id === id), detail: await fetchIncident(id) }
+          const item = typicalIncident(list)
+          chosen = { item, detail: await fetchIncident(item.id) }
         }
         if (!cancel) {
+          setSaved(list.length)
           setIncident(chosen.item)
           setEvidence(chosen.detail)
         }
@@ -181,6 +174,7 @@ export default function DemoMode({ onExit }) {
     <div className="relative min-h-screen">
       <div className="lab-bg pointer-events-none fixed inset-0" />
       <div className="fixed right-4 top-4 z-50 flex items-center gap-2">
+        <BackLink />
         <Pill tone="teal">demo mode</Pill>
         <button
           onClick={onExit}
@@ -211,7 +205,7 @@ export default function DemoMode({ onExit }) {
               evidence={evidence}
               autoPlay
               defaultSpeed={0.55}
-              caption={demoCaption}
+              caption={(st, _playhead, tl) => demoCaption(st, tl, config)}
               onEnd={() => setTimeout(() => setPhase('proof'), 1600)}
             />
           </motion.div>
@@ -221,7 +215,7 @@ export default function DemoMode({ onExit }) {
             Loading evidence…
           </div>
         )}
-        {phase === 'proof' && <Proof key="proof" incident={incident} />}
+        {phase === 'proof' && <Proof key="proof" incident={incident} saved={saved} />}
       </AnimatePresence>
     </div>
   )

@@ -1,7 +1,12 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { fileURLToPath } from 'node:url'
+
+// The same .env as the server, so both always agree on the ports.
+const env = loadEnv('', fileURLToPath(new URL('..', import.meta.url)), 'ANTIBODY_')
+const server = `http://127.0.0.1:${env.ANTIBODY_PORT || 8000}`
+const ROUTES = ['/events', '/break', '/incidents', '/plant', '/config', '/stats', '/example', '/workspaces', '/auth']
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
@@ -11,16 +16,9 @@ export default defineConfig({
     chunkSizeWarningLimit: 900, // the three.js scene is its own lazy chunk
   },
   server: {
-    port: 5173,
-    proxy: {
-      '/events': 'http://127.0.0.1:8000',
-      '/break': 'http://127.0.0.1:8000',
-      '/incidents': 'http://127.0.0.1:8000',
-      '/plant': 'http://127.0.0.1:8000',
-      '/config': 'http://127.0.0.1:8000',
-      '/workspaces': 'http://127.0.0.1:8000',
-      '/auth': 'http://127.0.0.1:8000',
-    },
+    port: Number(env.ANTIBODY_DEV_PORT || 5173),
+    strictPort: true,
+    proxy: Object.fromEntries(ROUTES.map((r) => [r, server])),
   },
   test: { environment: 'node' },
 })

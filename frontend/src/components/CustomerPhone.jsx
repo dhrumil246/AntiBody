@@ -1,3 +1,4 @@
+import { useSite } from '../lib/site.js'
 import { motion, AnimatePresence } from 'motion/react'
 
 // What one sampled customer's screen showed: rendered from the real response body the
@@ -198,6 +199,7 @@ const LABEL = {
 }
 
 export default function CustomerPhone({ ev, served = 0, hurt = 0 }) {
+  const { config } = useSite()
   return (
     <div className="glass rounded-2xl p-4">
       <div className="mb-3 flex items-baseline justify-between">
@@ -209,7 +211,7 @@ export default function CustomerPhone({ ev, served = 0, hurt = 0 }) {
       <div className="mx-auto w-full max-w-[264px] rounded-[34px] border border-line bg-panel p-2 shadow-[0_18px_40px_var(--shade)]">
         <div className={`relative h-[372px] overflow-hidden rounded-[27px] border ${ev && !ev.ok ? 'border-coral/60' : 'border-line/60'} bg-panel transition-colors`}>
           <div className="flex items-center justify-between px-4 pb-1 pt-2.5 font-mono text-[10px] text-mute">
-            <span>localhost:8100</span>
+            <span>{config ? `${window.location.hostname}:${config.shop_port}` : ''}</span>
             <span className="h-1.5 w-10 rounded-full bg-line" />
           </div>
           <AnimatePresence mode="wait" initial={false}>

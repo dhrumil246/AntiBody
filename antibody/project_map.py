@@ -1,12 +1,16 @@
-"""A map of a Python project read from its code: files, what they import, and who calls what.
+"""A map of a project read from its code: files, what they import, and who calls what.
 
 Nothing is run or guessed by a model, so the architecture diagram shows what the code really does.
 Calls are matched by name; calls on objects of unknown type are left out rather than guessed.
+Python, JavaScript and TypeScript are read in full; other code files are shown without lines.
 """
 import ast
 import sys
 from collections import Counter
 from pathlib import PurePosixPath
+
+from antibody.files import is_js
+from antibody.js_map import read_js
 
 ROUTE_METHODS = {"get", "post", "put", "patch", "delete", "route", "websocket"}
 # Standard library modules worth showing, because they are a part of the architecture.
@@ -120,12 +124,16 @@ def build_map(sources: dict[str, str]) -> dict:
     """{"files": [...], "edges": [[importer, imported]], "external": [...]} for a project."""
     trees: dict[str, ast.Module] = {}
     broken: list[str] = []
-    for path in sorted(sources)[:MAX_FILES]:
+    paths = sorted(sources)[:MAX_FILES]
+    for path in paths:
+        if not path.endswith(".py"):
+            continue
         try:
             trees[path] = ast.parse(sources[path])
         except (SyntaxError, ValueError, RecursionError):
             broken.append(path)
     known = set(trees) | set(broken)
+    pages = {p: sources[p] for p in paths if is_js(p) or p.endswith((".vue", ".svelte"))}
     files, edges = [], []
     used_by: dict[str, list[str]] = {}
     uses: Counter = Counter()
@@ -151,6 +159,16 @@ def build_map(sources: dict[str, str]) -> dict:
             } for name, cls, fn in functions],
         })
         edges += [[path, x] for x in sorted(inside)]
+    for path, f in read_js(pages, set(pages)).items():
+        shown = sorted(f["outside"])
+        for x in shown:
+            uses[x] += 1
+            used_by.setdefault(x, []).append(path)
+        files.append({"path": path, "lines": len(sources[path].splitlines()), "uses": shown,
+                      "functions": f["functions"]})
+        edges += [[path, x] for x in sorted(f["inside"])]
+    files += [{"path": p, "lines": len(sources[p].splitlines()), "uses": [], "functions": []}
+              for p in paths if not p.endswith(".py") and p not in pages]
     files += [{"path": p, "lines": len(sources[p].splitlines()), "uses": [], "functions": [],
                "unreadable": True} for p in broken]
     # A call is only real if the function exists; a class or a constant can share the syntax.

@@ -1,28 +1,31 @@
 import { useEffect, useMemo, useState } from 'react'
 import { fetchIncident } from '../lib/api.js'
+import { capital, count, useSite } from '../lib/site.js'
 import ReplayTheater from './ReplayTheater.jsx'
 import { Pill, Wordmark, fmtMs } from './ui.jsx'
 import ThemeToggle from './ThemeToggle.jsx'
+import BackLink from './BackLink.jsx'
 
-const CAPTION = (st) => {
+const caption = (st, config) => {
   switch (st.stage) {
     case 'injected':
       return `A real bug goes live on ${st.featureTitle || st.feature} — injected in ${fmtMs(st.injected?.t)}.`
     case 'detected':
       return `Traffic fails. The detector fires at ${fmtMs(st.detected?.t)}.`
     case 'swarm':
-      return 'Eight agents race to write the patch — they never see the tests.'
+      return `${capital(count(config?.agents, 'agent'))} race to write the patch — they never see the tests.`
     case 'verified':
     case 'swapped':
-      return 'Five gates passed. Traffic hot-swaps to the patch — the feature stays, no rollback.'
+      return `${capital(count(config?.gates, 'gate'))} passed. Traffic hot-swaps to the patch — the feature stays, no rollback.`
     case 'unhealed':
-      return 'No candidate passed all five gates — rolled back to the previous live version.'
+      return 'No candidate passed every gate — rolled back to the previous live version.'
     default:
       return null
   }
 }
 
 export default function ReplayBrowser({ incidents = [], initialIncidentId, onHome, onLive }) {
+  const { config } = useSite()
   const [feature, setFeature] = useState('all')
   const [outcome, setOutcome] = useState('all')
   const [selected, setSelected] = useState(initialIncidentId || null)
@@ -74,12 +77,15 @@ export default function ReplayBrowser({ incidents = [], initialIncidentId, onHom
 
       <header className="sticky top-0 z-20 border-b border-line bg-ground/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <button onClick={onHome} className="flex items-center gap-3">
-            <Wordmark className="text-base" />
-            <span className="hidden text-[10px] uppercase tracking-[0.18em] text-mute sm:inline">
-              replay browser
-            </span>
-          </button>
+          <div className="flex shrink-0 items-center gap-2 sm:gap-4">
+            <BackLink />
+            <button onClick={onHome} className="flex items-center gap-3">
+              <Wordmark className="text-base" />
+              <span className="hidden text-[10px] uppercase tracking-[0.18em] text-mute sm:inline">
+                replay browser
+              </span>
+            </button>
+          </div>
           <div className="flex items-center gap-3">
             <span className="hidden text-[11px] text-mute md:inline">
               offline · no API key needed · from runs/incidents/
@@ -189,7 +195,7 @@ export default function ReplayBrowser({ incidents = [], initialIncidentId, onHom
               evidence={evidence}
               autoPlay
               defaultSpeed={0.6}
-              caption={CAPTION}
+              caption={(st) => caption(st, config)}
             />
           )}
           {!evidence && !loading && (
@@ -198,7 +204,7 @@ export default function ReplayBrowser({ incidents = [], initialIncidentId, onHom
               <p className="max-w-md text-sm leading-relaxed text-mute">
                 Every saved incident in <span className="text-ink">runs/incidents/</span> can be
                 replayed here exactly as it happened — the failing samples, every agent's patch,
-                the five gate results, and the winning diff.
+                the result of every gate, and the winning diff.
               </p>
             </div>
           )}

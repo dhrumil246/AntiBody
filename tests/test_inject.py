@@ -15,12 +15,12 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def test_build_deploy_mutant_breaks_traffic(tmp_path):
     deploy = asyncio.run(build_deploy(ROOT, "gift_cards", random.Random(1)))
-    proc = AppProcess(deploy.version_dir, 8196, tmp_path / "shop.db")
+    proc = AppProcess(deploy.version_dir, 18196, tmp_path / "shop.db")
 
     async def go():
         await proc.start()
         try:
-            return await run_all_once("http://127.0.0.1:8196", seed=5)
+            return await run_all_once("http://127.0.0.1:18196", seed=5)
         finally:
             await proc.stop()
 

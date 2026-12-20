@@ -33,7 +33,7 @@ function Details({ node, map, onBug }) {
         </button>
       ))}
       {node.state === 'affected' && <p className="mt-2 text-warn">This uses the broken code, so the bug can show up here too.</p>}
-      {node.unreadable && <p className="mt-2 text-coral">Python can't read this file, so its functions are unknown.</p>}
+      {node.unreadable && <p className="mt-2 text-coral">This file has a syntax error, so its functions are unknown.</p>}
       <dl className="mt-3 grid gap-x-6 gap-y-3 sm:grid-cols-2">
         {[
           ['Uses', [...uses, ...(file?.uses || [])]],

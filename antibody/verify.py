@@ -9,6 +9,7 @@ import uuid
 from pathlib import Path
 from typing import AsyncIterator
 
+from antibody import settings
 from antibody.edits import EditError
 from antibody.runner import ENV_ALLOWLIST, AppProcess, StartupError
 from antibody.traffic import replay_samples
@@ -16,8 +17,9 @@ from antibody.types import Candidate, Deploy, GateReport, Incident
 from antibody.versions import make_version
 
 TESTS_ROOT = Path(__file__).resolve().parent.parent
-PORT_BASE = 8110
-PORT_SPAN = 5  # 8110-8114; the escalation lane has 8115
+PORT_BASE = settings.SHOP_PORT + 10
+PORT_SPAN = 5  # the next one is for the escalation lane
+GATES = ("V1", "V2", "V3", "V4", "V5")
 PYTEST_TIMEOUT = 20.0  # a hang bound, not a speed target: Windows spawns slowly under load
 
 _PROCS: dict[int, AppProcess] = {}
@@ -73,7 +75,7 @@ async def _pytest(version: Path, rel_dir: str, expected_hash: str) -> tuple[bool
 async def gauntlet(live_dir: Path, deploy: Deploy, incident: Incident, cand: Candidate,
                    port: int, keep_on_pass: bool = True) -> GateReport:
     t0 = time.perf_counter()
-    gates = {"V1": False, "V2": False, "V3": False, "V4": False, "V5": False}
+    gates = dict.fromkeys(GATES, False)
     reasons: dict[str, str] = {}
     details: dict[str, str] = {}
 
@@ -142,7 +144,7 @@ async def gauntlet(live_dir: Path, deploy: Deploy, incident: Incident, cand: Can
 
 
 async def first_passing(live_dir: Path, deploy: Deploy, incident: Incident,
-                        candidates: AsyncIterator[Candidate], max_parallel: int = 3
+                        candidates: AsyncIterator[Candidate], max_parallel: int = settings.GATES_AT_ONCE
                         ) -> tuple[Candidate | None, list[GateReport], int]:
     free: asyncio.Queue[int] = asyncio.Queue()
     # The last heal's winner is still serving traffic from one of these ports: skip it.

@@ -12,19 +12,24 @@ from fastapi.responses import (FileResponse, HTMLResponse, JSONResponse, PlainTe
                                StreamingResponse)
 from fastapi.staticfiles import StaticFiles
 
-from antibody import evidence, plant, postmortem
+from antibody import evidence, plant, postmortem, settings
 from antibody.edits import EditError
 from antibody.inject import NoVisibleMutant, build_planted_deploy, list_features, load_feature
 from antibody.pr import load_record
 from antibody.types import HealResult
+from antibody.stats import benchmarks
+from antibody.traffic import JOURNEYS
+from antibody.verify import GATES
+from antibody.files import READ_ONLY
+from antibody.js_tests import TESTED_WITH
 from antibody.auth import Auth, build_auth_router
 from antibody.sandbox import Sandbox
 from antibody.workspace_api import build_router
 from antibody.workspaces import Workspaces
 
 STATIC = Path(__file__).resolve().parent / "static"
-ALLOWED_ORIGINS = ("http://127.0.0.1:8000", "http://localhost:8000",
-                   "http://127.0.0.1:5173", "http://localhost:5173")  # 5173: vite dev server
+ALLOWED_ORIGINS = [f"http://{h}:{p}" for h in ("127.0.0.1", "localhost")
+                   for p in (settings.PORT, settings.DEV_PORT)]
 STALE_CUSTOMER_S = 2.0
 
 
@@ -70,9 +75,10 @@ def create_app(antibody, incidents_dir: Path | None = None, base: Path | None = 
     auth = Auth.from_env()
     # Strangers' code never runs outside a container; on your own PC it is a choice.
     isolate = auth is not None or os.environ.get("ANTIBODY_SANDBOX", "") == "docker"
-    app.include_router(build_router(Workspaces(
+    spaces = Workspaces(
         antibody.model, antibody.n, antibody.llm, example=os.environ.get("ANTIBODY_PR_REPO", ""),
-        sandbox=Sandbox() if isolate else None), auth))
+        sandbox=Sandbox() if isolate else None)
+    app.include_router(build_router(spaces, auth))
     if auth is not None:
         app.include_router(build_auth_router(auth))
 
@@ -175,16 +181,38 @@ def create_app(antibody, incidents_dir: Path | None = None, base: Path | None = 
         return JSONResponse({"incident": "pending"}, status_code=202)
 
     @app.get("/config")
-    def config():
+    def config(request: Request):
+        session = auth.session(request) if auth is not None else None
         return {
             "model": antibody.model,
             "agents": antibody.n,
+            "slow_model": settings.SLOW_MODEL,
+            "ai_name": settings.AI_NAME,
+            "gates": len(GATES),
+            "gates_at_once": settings.GATES_AT_ONCE,
+            "journeys": len(JOURNEYS),
+            "recent_commits": settings.RECENT_COMMITS,
+            "max_commits": settings.MAX_COMMITS,
+            "rps": settings.TRAFFIC_RPS,
+            "shop_port": settings.SHOP_PORT,
+            "source_url": settings.SOURCE_URL,
+            "languages": {"tested": TESTED_WITH, "read": READ_ONLY},
             "hosted": auth is not None,
+            "login": session.login if session else None,
             "has_model_key": bool(os.environ.get("FIREWORKS_API_KEY")),
             "pr_repo": antibody.pr.repo if antibody.pr is not None else None,
             "features": [{"feature": f, "title": load_feature(f, base_dir / "deploys")[0]}
                          for f in list_features(base_dir / "deploys")],
         }
+
+    @app.get("/stats")
+    def stats():
+        return {"benchmarks": benchmarks(base_dir / "runs" / "report")}
+
+    @app.get("/example")
+    def example():
+        """Open to everyone: the example repo is public, and nothing can be started from here."""
+        return {"repo": spaces.example, "workspace": spaces.public_example()}
 
     @app.get("/plant/{feature}")
     def plant_menu(feature: str):

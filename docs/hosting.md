@@ -5,7 +5,8 @@ this PC. Setting `GITHUB_CLIENT_ID` turns on the hosted mode:
 
 - Visitors sign in with GitHub and only see their own workspaces.
 - Their projects run in Docker containers with no internet, no write access to the server and
-  limits on memory, processor and time. Only ready-made packages (wheels) from PyPI are installed.
+  limits on memory, processor and time. Only ready-made packages (wheels) from PyPI
+  and packages from the npm registry are installed, and npm install scripts never run.
 - Each account can have 10 workspaces and 20 checks a day. Two checks run at the same time.
 - Writing your own line in "Plant a bug" is off, because that code would run on the server itself.
 
@@ -37,13 +38,15 @@ ANTIBODY_PUBLIC_URL=https://antibody.example.com
 ANTIBODY_ALLOWED_USERS=first-user,second-user
 ```
 
-Keep `ANTIBODY_ALLOWED_USERS` filled in while you try it out: every check uses your AI key. Leave
+Leave `ANTIBODY_ALLOWED_USERS` empty to let anyone with a GitHub account in. Every check then uses
+your AI key, so each account gets 20 checks a day; set a spending limit at Fireworks too. Leave
 `ANTIBODY_PR_REPO` empty unless visitors may add commits to that repo by pressing Break My App.
 
 ## 3. Start it
 
 ```
 docker pull python:3.12-slim
+docker pull node:22-slim
 uv venv -p 3.12 && uv pip install -e .
 ```
 

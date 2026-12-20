@@ -5,11 +5,10 @@ import sys
 import time
 from pathlib import Path
 
-from dotenv import load_dotenv
+from antibody import settings
 
-load_dotenv()
 
-BASE_URL = "https://api.fireworks.ai/inference/v1"
+BASE_URL = settings.AI_URL
 PROMPT = (
     "Write a concise Python function that validates a shopping cart, explaining each "
     "business rule it enforces. Keep going until you have written about 400 tokens."
@@ -75,7 +74,7 @@ def _swarm_spike(n: int) -> None:
     )
     incident = Incident(id="spike", deploy_id="", detected_at=0.0, samples=[sample], log_tail="")
     source = {f"shop/{p.name}": p.read_text(encoding="utf-8") for p in sorted(Path("shop").glob("*.py"))}
-    model = os.environ.get("ANTIBODY_FAST_MODEL", "nexus")
+    model = settings.FAST_MODEL
 
     async def go():
         async for c in run_swarm(incident, source, model, n):
@@ -93,13 +92,13 @@ def _up() -> None:
     from antibody.heal import Antibody
     from antibody.server import create_app
 
-    model = os.environ.get("ANTIBODY_FAST_MODEL", "nexus")
-    n = int(os.environ.get("ANTIBODY_SWARM_N", 8))
+    model = settings.FAST_MODEL
+    n = settings.AGENTS
     ab = Antibody(Path("."), model, n, pr_repo=os.environ.get("ANTIBODY_PR_REPO") or None)
 
     async def serve():
         await ab.up()
-        server = uvicorn.Server(uvicorn.Config(create_app(ab), host="127.0.0.1", port=8000,
+        server = uvicorn.Server(uvicorn.Config(create_app(ab), host="127.0.0.1", port=settings.PORT,
                                                log_level="warning"))
         try:
             await server.serve()
@@ -132,7 +131,7 @@ def _bench(n: int, seed: int, models: str | None) -> None:
     from antibody import bench
 
     if not models:
-        models = f"{os.environ.get('ANTIBODY_FAST_MODEL', 'nexus')},{os.environ.get('ANTIBODY_SLOW_MODEL', 'firerouter')}"
+        models = f"{settings.FAST_MODEL},{settings.SLOW_MODEL}"
     md = asyncio.run(bench.run(n, seed, [m for m in models.split(",") if m]))
     print(md.read_text(encoding="utf-8"))
 
@@ -140,7 +139,7 @@ def _bench(n: int, seed: int, models: str | None) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(prog="antibody")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("up", help="run the live shop, heal loop and dashboard on :8000")
+    sub.add_parser("up", help="run the live shop, heal loop and dashboard")
     rp = sub.add_parser("replay", help="re-verify saved incidents offline with no model calls")
     rp.add_argument("target", help="evidence file or directory")
     bp = sub.add_parser("bench", help="run n seeded incidents per model and write the report")
@@ -151,7 +150,7 @@ def main() -> None:
     pp.add_argument("repo", help="owner/name, e.g. you/antibody-demo-shop")
     sp = sub.add_parser("spike", help="measure latency and tokens/s on Fireworks models")
     sp.add_argument("--models", default=None, help="comma-separated; default: fast and slow from env")
-    sp.add_argument("--n", type=int, default=int(os.environ.get("ANTIBODY_SWARM_N", 8)))
+    sp.add_argument("--n", type=int, default=settings.AGENTS)
     sp.add_argument("--swarm", action="store_true", help="run one live swarm on a hand-made incident")
     args = ap.parse_args()
     if hasattr(sys.stdout, "reconfigure"):
@@ -174,10 +173,7 @@ def main() -> None:
             _swarm_spike(args.n)
             return
         models = args.models.split(",") if args.models else [
-            os.environ.get("ANTIBODY_FAST_MODEL", ""), os.environ.get("ANTIBODY_SLOW_MODEL", "")]
-        models = [m for m in models if m]
-        if not models:
-            raise SystemExit("Set ANTIBODY_FAST_MODEL / ANTIBODY_SLOW_MODEL in .env")
+            settings.FAST_MODEL, settings.SLOW_MODEL]
         for m in models:
             asyncio.run(spike(m, args.n))
 

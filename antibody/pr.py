@@ -13,20 +13,23 @@ from pathlib import Path
 from typing import Callable
 
 from antibody import postmortem
+from antibody import settings
 from antibody.types import Deploy, HealResult
 from antibody.versions import make_version
 
 WORKDIR = Path("runs/tmp/pr-repo")
+
+LINK = f"[Antibody]({settings.SOURCE_URL})" if settings.SOURCE_URL else "Antibody"
 RECORDS = Path("runs/prs")
 
-README = """# antibody-demo-shop
+README = f"""# antibody-demo-shop
 
-The live target for [Antibody](https://github.com/dhrumil246/AntiBody), a self-healing deploy
+The live target for {LINK}, a self-healing deploy
 loop.
 
 Every **Break My App** in the Antibody dashboard commits a feature deploy that carries a real
 bug to `main` here, the way a late-night deploy would land. Antibody catches the bug from live
-traffic, has a swarm of agents write a patch, proves it through five gates (including tests the
+traffic, has a swarm of agents write a patch, proves it through a set of gates (including tests the
 agents never saw), and hot-swaps it in front of traffic. Then it opens a pull request on this
 repo with the verified patch and a postmortem, so a human can review and merge it in the
 morning.

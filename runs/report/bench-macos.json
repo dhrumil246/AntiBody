@@ -1,4 +1,6 @@
 {
+  "platform": "macOS",
+  "note": "earlier, before that fix",
   "n": 30,
   "seed": 1,
   "rows": [

@@ -3,6 +3,7 @@ import json
 import random
 from pathlib import Path
 
+from antibody import settings
 from antibody.edits import apply_edits
 from antibody.mutate import make_mutant
 from antibody.runner import AppProcess, StartupError
@@ -11,7 +12,7 @@ from antibody.types import Deploy, Edit, Mutant
 from antibody.versions import make_version
 
 DEPLOYS_DIR = Path("deploys")
-SCRATCH_PORT = 8103
+SCRATCH_PORT = settings.SHOP_PORT + 3
 
 
 class NoVisibleMutant(Exception):

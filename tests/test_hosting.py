@@ -93,14 +93,19 @@ def test_sign_in_cannot_be_forged_or_reused(hosted):
     ann, eve = _client(app), _client(app)
     state = parse_qs(urlsplit(ann.get("/auth/login").headers["location"]).query)["state"][0]
     # someone else's browser cannot finish it, and a used link is dead
-    assert eve.get("/auth/callback", params={"state": state, "code": "ann"}).status_code == 400
-    assert ann.get("/auth/callback", params={"state": state, "code": "ann"}).status_code == 400
+    for who in (eve, ann):
+        r = who.get("/auth/callback", params={"state": state, "code": "ann"})
+        assert r.headers["location"] == "/?view=signin&error=expired"
+        assert who.get("/workspaces").status_code == 401
+    assert ann.get("/auth/callback").headers["location"].endswith("error=cancelled")
     _sign_in(ann, "ann")
     for s in auth.sessions.values():
         s.expires = 0
     assert ann.get("/workspaces").status_code == 401
     auth.allowed = {"bob"}
-    assert _sign_in(ann, "ann").status_code == 403
+    ann = _client(app)
+    assert _sign_in(ann, "ann").headers["location"].endswith("error=guest")
+    assert ann.get("/workspaces").status_code == 401
     assert "token" not in repr(list(auth.sessions.values())).replace("GitHub(token)", "")
 
 
@@ -119,6 +124,7 @@ def test_visitors_cannot_run_typed_code_on_the_server(monkeypatch, tmp_path):
     body = {"feature": feature, "custom": {"path": "shop/app.py", "line": 1, "text": "import os"}}
     assert c.post("/plant", json=body).status_code == 401 == c.post("/break").status_code
     _sign_in(c, "ann")
+    assert c.get("/config").json()["login"] == "ann"
     assert c.post("/plant", json=body).status_code == 403
     assert c.post("/break", headers={"origin": "https://evil"}).status_code == 403
     assert ab.busy is False

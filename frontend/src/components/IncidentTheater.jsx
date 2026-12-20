@@ -28,8 +28,8 @@ function uniqueSamples(samples = []) {
 }
 
 function featureName(slug) {
-  const map = { gift_cards: 'Gift cards', wishlist: 'Wishlist', reviews: 'Product reviews' }
-  return map[slug] || slug || ''
+  const words = String(slug || '').replaceAll('_', ' ')
+  return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
 function LaneCard({ lane, winner, decided }) {
@@ -191,8 +191,8 @@ function Outcome({ state, meta, onPostmortem }) {
           </div>
           <div className="mt-1 text-sm text-mute">
             {healed
-              ? `A rollback would have removed ${featureTitle}. ${winner}'s patch passed all five gates, including tests no agent saw.`
-              : 'No candidate passed all five gates, so the proxy returned to the previous live version. Every gate reason is saved in evidence.'}
+              ? `A rollback would have removed ${featureTitle}. ${winner}'s patch passed every gate, including tests no agent saw.`
+              : 'No candidate passed every gate, so the proxy returned to the previous live version. Every gate reason is saved in evidence.'}
           </div>
         </div>
         {meta.models?.length ? <Pill>{meta.models.join(' · ')}</Pill> : null}

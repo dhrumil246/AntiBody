@@ -53,6 +53,7 @@ class Mutant(_Ser):
     before: str
     after: str
     edit: Edit
+    planted: bool = False  # chosen by a viewer in the UI instead of sampled at random
 
 
 @dataclass

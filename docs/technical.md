@@ -85,6 +85,36 @@ is never imported on that path (covered by a test).
 Evidence files are trusted input: replay executes the saved patches against local test suites.
 Only replay evidence you have inspected or that came from this repo.
 
+## Planted bugs and pull requests
+
+- `GET /plant/<feature>` lists every mutation site the engine can make in that deploy (the
+  same operators as random breaks) with the source the deploy ships. `POST /plant` takes a
+  site id or a typed one-line edit in `shop/app.py` or `shop/pricing.py`. Typed edits must
+  change the line and still compile. Either way the deploy is run against the traffic journeys
+  first; if no journey fails, the server answers 422 with the reason and nothing ships.
+- The agents get nothing extra for a planted bug: the same failing requests, log tail and
+  current source.
+- With `ANTIBODY_PR_REPO`, each deploy's shop is committed to `main` of that repo. A heal
+  opens `antibody/fix-<incident>` with the winning edits and the postmortem as the PR body; an
+  unhealed incident reverts `main` to the base shop and opens an issue. The PR record is saved
+  in `runs/prs/<incident>.json`, and replays show the link.
+
+## Running on Windows
+
+- Subprocesses get a minimal environment; on Windows it must keep `SYSTEMROOT`, `WINDIR`,
+  `TEMP` and `TMP`, or asyncio sockets fail with WinError 10106 (`runner.ENV_ALLOWLIST`).
+- All source and evidence I/O is explicit UTF-8; the Windows default code page is not.
+- Process start-up is slower than on macOS: one gauntlet takes about 3.7 s alone on a Windows
+  laptop, so verification there adds several seconds to the heal times measured on macOS.
+
+## Long-running demos
+
+- Synthetic checkouts drain the shop's stock. Each live app starts from a fresh database, and
+  while no incident is running Antibody tops up any product below 15 units back to 50 every
+  five seconds, so a demo left open for an hour stays healthy.
+- After a heal the winning app keeps serving from a verifier port; the next swarm's verifier
+  pool skips that port.
+
 ## Limitations
 
 - Bug classes covered: logic, arithmetic, comparison, off-by-one, SQL clause, missing None

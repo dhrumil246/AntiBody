@@ -20,7 +20,7 @@ def _record(model: str, tokens: int, secs: float) -> None:
     CALLS_LOG.parent.mkdir(parents=True, exist_ok=True)
     entry = {"ts": time.time(), "model": model, "tokens": tokens,
              "seconds": round(secs, 3), "tok_s": round(tokens / secs, 1) if secs else 0.0}
-    with CALLS_LOG.open("a") as f:
+    with CALLS_LOG.open("a", encoding="utf-8") as f:
         f.write(json.dumps(entry) + "\n")
 
 

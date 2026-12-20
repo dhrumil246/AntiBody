@@ -2,7 +2,7 @@
 
 > For solo devs with no on-call team: inject real bugs into a live app and watch a swarm of ultra-fast agents find, patch and verify each fix in seconds, without a rollback.
 
-![Antibody demo mode — a real saved incident replaying with captions](docs/screenshots/demo.gif)
+![Antibody replaying a real saved incident in slow motion: the bug infects the cell, agent cursors find the line, the patch is spliced in and the cell heals](docs/screenshots/demo.gif)
 
 **180-char pitch:** Antibody is an immune system for solo devs' deploys: it catches bugs from live traffic, has 8 fast agents patch them, proves the fix through 5 gates, and hot-swaps in ~2.6s.
 
@@ -16,7 +16,31 @@ logs and current source only, proves a patch through five gates (including tests
 never saw), and hot-swaps the patched app in front of traffic.
 
 Demo mode: **Break My App** — one button injects a random real bug into a feature deploy and
-you watch it heal.
+you watch it heal. Or **plant your own bug**: click any line of the deploy's code, pick a
+mutation or type your own change, and Antibody ships it in front of live traffic.
+
+## What you see
+
+- **Code surgery.** The deploy's real source with the bug line marked. Eight agent cursors
+  read the file; each jumps to the line its patch touches, and the winning diff is spliced in
+  when it passes the gates.
+- **The immune system, in 3D.** The live app is a cell: traffic flows through it, the bug
+  infects it, eight antibodies (one per agent) dock at the infection, and the winner's patch
+  heals it. Driven by the real incident events (three.js / react-three-fiber).
+- **What a customer sees.** A phone rendering the actual responses the traffic generator got
+  back: the wrong total struck through, the right one beside it.
+- **Traffic pulse.** An ECG of live requests per second that goes irregular while customers
+  are hurt; optional sound (off by default).
+- **Plant a bug.** Judges pick the bug. A bug live traffic would never notice is refused with a
+  reason, because Antibody only heals bugs users can see.
+- **Auto-PR with a postmortem.** With `ANTIBODY_PR_REPO` set, every deploy is committed to a
+  real GitHub repo and every heal opens a pull request with the winning patch and a postmortem
+  written from the evidence (timeline, what users saw, root cause, the five gates). An unhealed
+  incident opens an issue instead.
+- **2 AM, without and with Antibody.** A scroll-driven split screen on the landing page: an
+  illustrative night of manual debugging (labelled as such) next to a measured saved incident.
+
+![Plant a bug: pick a line of the deploy's code and a mutation, or write your own](docs/screenshots/plant.png)
 
 ## Headline numbers
 
@@ -42,7 +66,7 @@ each on the same deploys (`runs/report/bench.md`):
 
 ## Quickstart
 
-Requires Python 3.12 and [uv](https://docs.astral.sh/uv/).
+Requires Python 3.12 and [uv](https://docs.astral.sh/uv/). Works on macOS, Linux and Windows.
 
 ```bash
 uv venv -p 3.12
@@ -51,10 +75,23 @@ cp .env.example .env   # fill FIREWORKS_API_KEY, ANTIBODY_FAST_MODEL=nexus, ANTI
 python -m antibody up
 ```
 
-Open http://localhost:8000 and press **Break My App**.
+On Windows (PowerShell): `copy .env.example .env`, then run `.venv\Scripts\python -m antibody up`.
 
-- `/` — hero: the promise, live traffic, one button.
-- `/?view=live` — the command center: traffic chart, "what users saw", 8 swarm lanes racing with streaming diffs, V1–V5 gates, hot-swap routing, winning diff, and a slow-motion replay of the last heal.
+Open http://localhost:8000 and press **Break My App**. Without a Fireworks key the app still
+runs, but the swarm cannot write patches, so every break rolls back; the replays and
+`/?demo=1` need no key.
+
+**Optional: pull requests for every heal.** With the [GitHub CLI](https://cli.github.com/)
+logged in:
+
+```bash
+python -m antibody pr-setup <you>/antibody-demo-shop   # creates a public repo holding the base shop
+# then add ANTIBODY_PR_REPO=<you>/antibody-demo-shop to .env and restart `up`
+```
+
+- `/` — landing: the 3D immune system, the 2 AM split screen, the five gates and the benchmark receipts.
+- `/?view=live` — the command center: code surgery, the 3D cell, the traffic pulse, the customer's phone, "what users saw", 8 swarm lanes with their diffs and V1–V5 gates, hot-swap routing, the outcome with its PR and postmortem, and a slow-motion replay. Keys: `B` breaks, `P` plants.
+- `/?view=plant` — plant your own bug in any feature deploy.
 - `/?replay=<incident-id>` (or **Replays**) — replay any saved incident from `runs/incidents/` offline, no API key needed, with play/pause/scrub and 0.25×–2× speed.
 - `/?demo=1` — kiosk/judge mode: auto-plays a scripted slow-motion incident and the proof numbers, offline.
 
@@ -68,7 +105,7 @@ cd frontend
 npm install
 npm run dev      # hot-reload on :5173, proxied to the backend on :8000
 npm run build    # writes the bundle to antibody/static/
-npm test         # vitest: replay timeline + diff parsing
+npm test         # vitest: replay timeline, diff parsing, code-surgery and PR fields
 ```
 
 ```bash
@@ -118,10 +155,16 @@ traffic generator ──► proxy :8100 ──► live app :8101 (base) / :8102 
 8. **Orchestrator** (`antibody/heal.py`): deploy, detect, swarm, verify, swap or roll back,
    escalation via Nexus Auto (`model="auto"`, when `ANTHROPIC_API_KEY` is set), evidence log.
 9. **Frontend** (`frontend/` React app, built to `antibody/static/`; API in `antibody/server.py`):
-   hero, live Incident Theater (traffic chart, what users saw, swarm lanes with streaming
-   candidate diffs, V1–V5 gates, hot-swap traffic routing, winning diff, slow-motion replay),
-   offline replay browser over saved evidence, and `?demo=1` kiosk mode.
+   landing page (Lenis smooth scroll), live Incident Theater (code surgery, 3D immune scene,
+   traffic pulse, customer phone, swarm lanes, V1–V5 gates, hot-swap routing, outcome,
+   slow-motion replay), plant-a-bug, offline replay browser and `?demo=1` kiosk mode.
 10. **Replay + benchmark** (`antibody/evidence.py`, `antibody/bench.py`).
+11. **Plant a bug** (`antibody/plant.py`, `POST /plant`): the menu of real mutation sites in a
+    deploy, plus typed edits (one line in `shop/app.py` or `shop/pricing.py`, must compile). A
+    planted bug goes through the same visibility check as a random one.
+12. **Pull requests and postmortems** (`antibody/pr.py`, `antibody/postmortem.py`): deploy
+    commits, fix branches and `gh pr create`, with a markdown postmortem rendered from the
+    evidence (no model call). `GET /incidents/<id>/postmortem` serves the same text.
 
 ### The five gates
 

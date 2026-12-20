@@ -28,6 +28,34 @@ export async function pressBreak() {
   return { status: r.status, body: await r.json().catch(() => ({})) }
 }
 
+export async function fetchConfig() {
+  const r = await fetch('/config')
+  if (!r.ok) throw new Error('config failed')
+  return r.json()
+}
+
+export async function fetchPlantMenu(feature) {
+  const r = await fetch(`/plant/${encodeURIComponent(feature)}`)
+  if (!r.ok) throw new Error(`could not load the code for ${feature}`)
+  return r.json()
+}
+
+// body: { feature, site_id } or { feature, custom: { path, line, text } }
+export async function plantBug(body) {
+  const r = await fetch('/plant', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  return { status: r.status, body: await r.json().catch(() => ({})) }
+}
+
+export async function fetchPostmortem(id) {
+  const r = await fetch(`/incidents/${encodeURIComponent(id)}/postmortem`)
+  if (!r.ok) throw new Error('postmortem failed')
+  return r.text()
+}
+
 // One shared SSE connection for the whole app. Every subscriber gets every
 // event — two EventSources would split the server's single event queue.
 const listeners = new Set()
@@ -52,8 +80,16 @@ function ensureStream() {
     } catch {
       return
     }
+    if (ev.stage === 'injected') incidentEvents = []
+    if (ev.stage !== 'tick' && ev.stage !== 'customer') incidentEvents.push(ev)
     for (const fn of listeners) fn(ev)
   }
+}
+
+// Events of the current (or last) incident, so a view that mounts mid-incident catches up.
+let incidentEvents = []
+export function recentIncidentEvents() {
+  return incidentEvents.slice()
 }
 
 export function useEventStream(onEvent) {

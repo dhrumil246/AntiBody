@@ -73,7 +73,7 @@ def _swarm_spike(n: int) -> None:
         invariant="tax", ok=False, detail="expected 2088", seed=1,
     )
     incident = Incident(id="spike", deploy_id="", detected_at=0.0, samples=[sample], log_tail="")
-    source = {f"shop/{p.name}": p.read_text() for p in sorted(Path("shop").glob("*.py"))}
+    source = {f"shop/{p.name}": p.read_text(encoding="utf-8") for p in sorted(Path("shop").glob("*.py"))}
     model = os.environ.get("ANTIBODY_FAST_MODEL", "nexus")
 
     async def go():
@@ -94,7 +94,7 @@ def _up() -> None:
 
     model = os.environ.get("ANTIBODY_FAST_MODEL", "nexus")
     n = int(os.environ.get("ANTIBODY_SWARM_N", 8))
-    ab = Antibody(Path("."), model, n)
+    ab = Antibody(Path("."), model, n, pr_repo=os.environ.get("ANTIBODY_PR_REPO") or None)
 
     async def serve():
         await ab.up()
@@ -133,7 +133,7 @@ def _bench(n: int, seed: int, models: str | None) -> None:
     if not models:
         models = f"{os.environ.get('ANTIBODY_FAST_MODEL', 'nexus')},{os.environ.get('ANTIBODY_SLOW_MODEL', 'firerouter')}"
     md = asyncio.run(bench.run(n, seed, [m for m in models.split(",") if m]))
-    print(md.read_text())
+    print(md.read_text(encoding="utf-8"))
 
 
 def main() -> None:
@@ -146,6 +146,8 @@ def main() -> None:
     bp.add_argument("--n", type=int, default=30)
     bp.add_argument("--seed", type=int, default=1)
     bp.add_argument("--models", default=None, help="comma-separated; default: fast and slow from env")
+    pp = sub.add_parser("pr-setup", help="create the GitHub demo repo that receives fix PRs")
+    pp.add_argument("repo", help="owner/name, e.g. you/antibody-demo-shop")
     sp = sub.add_parser("spike", help="measure latency and tokens/s on Fireworks models")
     sp.add_argument("--models", default=None, help="comma-separated; default: fast and slow from env")
     sp.add_argument("--n", type=int, default=int(os.environ.get("ANTIBODY_SWARM_N", 8)))
@@ -156,6 +158,11 @@ def main() -> None:
         _up()
     elif args.cmd == "replay":
         _replay(args.target)
+    elif args.cmd == "pr-setup":
+        from antibody.pr import setup_repo
+
+        print(asyncio.run(setup_repo(args.repo, Path("."))))
+        print(f"Add ANTIBODY_PR_REPO={args.repo} to .env, then run: python -m antibody up")
     elif args.cmd == "bench":
         _bench(args.n, args.seed, args.models)
     elif args.cmd == "spike":

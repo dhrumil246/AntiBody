@@ -5,6 +5,11 @@ from pathlib import Path
 
 import httpx
 
+# Environment passed to candidate code: never API keys. The Windows entries are required for
+# Python's socket layer to load (without SYSTEMROOT, asyncio fails with WinError 10106).
+ENV_ALLOWLIST = ("PATH", "HOME", "LANG", "TMPDIR",
+                 "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "TEMP", "TMP")
+
 
 class StartupError(Exception):
     def __init__(self, log_tail: str):
@@ -25,7 +30,7 @@ class AppProcess:
     async def start(self, timeout: float = 5.0) -> None:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         log = open(self.log_path, "ab")
-        env = {k: os.environ[k] for k in ("PATH", "HOME", "LANG", "TMPDIR") if k in os.environ}
+        env = {k: os.environ[k] for k in ENV_ALLOWLIST if k in os.environ}
         env.update(SHOP_DB=str(self.db_path.resolve()),
                    PYTHONPATH=str(self.version_dir.resolve()))
         self.proc = await asyncio.create_subprocess_exec(
@@ -74,4 +79,4 @@ class AppProcess:
     def log_tail(self, lines: int = 60) -> str:
         if not self.log_path.exists():
             return ""
-        return "\n".join(self.log_path.read_text(errors="replace").splitlines()[-lines:])
+        return "\n".join(self.log_path.read_text(encoding="utf-8", errors="replace").splitlines()[-lines:])

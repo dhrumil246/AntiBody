@@ -130,3 +130,32 @@ def test_overfit_patch_fails_v5(tmp_path):
     assert not rep.passed
     assert rep.gates["V1"] and rep.gates["V2"] and rep.gates["V3"] and rep.gates["V4"]
     assert not rep.gates["V5"]
+
+
+def test_second_incident_skips_the_port_the_last_winner_serves(tmp_path):
+    """After a heal the winner keeps serving from a verifier port; the next swarm must not collide."""
+    deploy = _deploy("wishlist", TAX_EDIT)
+    incident = asyncio.run(_incident_for(deploy, tmp_path))
+
+    async def gen():
+        for i in range(4):
+            yield _cand(f"agent-{i + 1}", [Edit("shop/pricing.py", "no such text", "x")])
+        yield _cand("agent-5", [TAX_FIX])
+
+    async def go():
+        live = AppProcess(deploy.version_dir, 8110, tmp_path / "live.db")
+        await live.start()
+        from antibody import verify
+        verify._PROCS[8110] = live  # what a previous heal leaves behind
+        winner, reports, port = None, [], 0
+        try:
+            winner, reports, port = await first_passing(deploy.version_dir, deploy, incident, gen())
+            assert winner is not None and winner.agent == "agent-5"
+            assert port != 8110
+            assert not any(r.reasons.get("V1") == "port_in_use" for r in reports)
+        finally:
+            if port:
+                await stop_app(port)
+            await stop_app(8110)
+
+    asyncio.run(go())

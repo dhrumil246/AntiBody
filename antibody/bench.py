@@ -85,5 +85,5 @@ async def run(n: int, seed: int, models: list[str], base: Path = BASE,
     (report_dir / "bench.json").write_text(json.dumps({"n": n, "seed": seed, "rows": rows},
                                                       indent=2))
     md = report_dir / "bench.md"
-    md.write_text(_render(rows, n, seed, models))
+    md.write_text(_render(rows, n, seed, models), encoding="utf-8")
     return md

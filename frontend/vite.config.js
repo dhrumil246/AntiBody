@@ -8,6 +8,7 @@ export default defineConfig({
   build: {
     outDir: fileURLToPath(new URL('../antibody/static', import.meta.url)),
     emptyOutDir: true,
+    chunkSizeWarningLimit: 900, // the three.js scene is its own lazy chunk
   },
   server: {
     port: 5173,
@@ -15,6 +16,8 @@ export default defineConfig({
       '/events': 'http://127.0.0.1:8000',
       '/break': 'http://127.0.0.1:8000',
       '/incidents': 'http://127.0.0.1:8000',
+      '/plant': 'http://127.0.0.1:8000',
+      '/config': 'http://127.0.0.1:8000',
     },
   },
   test: { environment: 'node' },

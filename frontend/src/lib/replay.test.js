@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyEventsUpTo, buildReplayTimeline, editsToDiff, parseDiff } from './replay.js'
+import { applyEventsUpTo, buildReplayTimeline, editsToDiff, liveEventToCanonical, parseDiff } from './replay.js'
 
 const evidence = {
   incident: {
@@ -84,5 +84,32 @@ describe('buildReplayTimeline', () => {
     const bare = { ...evidence, reports: [] }
     const tl = buildReplayTimeline(bare)
     expect(applyEventsUpTo(tl.events, Infinity).stage).toBe('swapped')
+  })
+})
+
+describe('code surgery and PR fields', () => {
+  const withExtras = {
+    ...evidence,
+    deploy: {
+      ...evidence.deploy,
+      mutant: { path: 'shop/pricing.py', line: 16, operator: 'off_by_one', before: 'a + 50', after: 'a + 51', planted: true },
+    },
+    sources: { 'shop/pricing.py': 'def tax(a):\n    return a + 51\n' },
+    pr: { url: 'https://github.com/o/r/pull/1', kind: 'pr', repo: 'o/r', title: 'Antibody fix' },
+  }
+
+  it('replay carries the mutant, the sources and the PR link', () => {
+    const { events } = buildReplayTimeline(withExtras)
+    const state = applyEventsUpTo(events, Infinity)
+    expect(state.mutant.line).toBe(16)
+    expect(state.mutant.planted).toBe(true)
+    expect(state.sources['shop/pricing.py']).toContain('a + 51')
+    expect(state.pr.url).toBe('https://github.com/o/r/pull/1')
+    expect(state.lanes['agent-1'].editList[0].new).toBe('    return 1')
+  })
+
+  it('live pr events map to canonical form', () => {
+    const c = liveEventToCanonical({ stage: 'pr', status: 'opened', url: 'u', kind: 'pr', repo: 'o/r', title: 't', incident: 'inc-1' })
+    expect(c).toMatchObject({ type: 'pr', status: 'opened', url: 'u', incident: 'inc-1' })
   })
 })

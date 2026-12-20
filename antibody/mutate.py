@@ -177,7 +177,7 @@ def make_mutant(root: Path, rng: random.Random) -> Mutant:
     pool: list[tuple[str, str, Site]] = []
     for fp in _candidate_files(root):
         rel = f"shop/{fp.name}"
-        src = fp.read_text()
+        src = fp.read_text(encoding="utf-8")
         for s in find_sites(src, rel):
             pool.append((rel, src, s))
     if not pool:

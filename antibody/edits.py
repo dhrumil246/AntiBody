@@ -59,7 +59,7 @@ def apply_edits(root: Path, edits: list[Edit], allowed_prefix: str = "shop/") ->
             fp = root / norm
             if not fp.is_file():
                 raise EditError("old_not_found", f"{norm} does not exist")
-            originals[norm] = current[norm] = fp.read_text()
+            originals[norm] = current[norm] = fp.read_text(encoding="utf-8")
         text = current[norm]
         n = text.count(edit.old)
         if n == 0:
@@ -73,7 +73,7 @@ def apply_edits(root: Path, edits: list[Edit], allowed_prefix: str = "shop/") ->
         old_text = originals[norm]
         if old_text == new_text:
             continue
-        (root / norm).write_text(new_text)
+        (root / norm).write_text(new_text, encoding="utf-8")
         diff_parts.append("".join(difflib.unified_diff(
             old_text.splitlines(keepends=True),
             new_text.splitlines(keepends=True),

@@ -37,6 +37,19 @@ export function featureTitle(slug) {
   return map[slug] || slug || ''
 }
 
+function mutantOf(deploy) {
+  const m = deploy?.mutant
+  if (!m) return null
+  return {
+    path: m.path,
+    line: m.line,
+    operator: m.operator,
+    before: m.edit?.old ?? m.before,
+    after: m.edit?.new ?? m.after,
+    planted: !!m.planted,
+  }
+}
+
 export function buildReplayTimeline(ev) {
   const timings = ev.timings || {}
   const incident = ev.incident || {}
@@ -60,6 +73,8 @@ export function buildReplayTimeline(ev) {
     feature_title: title,
     deploy_id: deploy.id || '',
     n: Math.max(candidates.length, 8),
+    mutant: mutantOf(deploy),
+    sources: ev.sources || {},
   })
   events.push({
     t: detectMs,
@@ -83,6 +98,7 @@ export function buildReplayTimeline(ev) {
       edits: (c.edits || []).length,
       error: c.error || null,
       diff: c.error ? '' : editsToDiff(c.edits),
+      edit_list: c.error ? [] : c.edits || [],
       model: c.model || '',
     })
   }
@@ -124,6 +140,10 @@ export function buildReplayTimeline(ev) {
     })
   }
 
+  if (ev.pr?.url) {
+    events.push({ t: (timings.swapped ?? timings.verified ?? 0) + 400, type: 'pr', status: 'opened', ...ev.pr })
+  }
+
   events.sort((a, b) => a.t - b.t)
   const durationMs = Math.max(
     1000,
@@ -147,6 +167,9 @@ export function applyEventsUpTo(events, playheadMs) {
     timings: {},
     featureTitle: '',
     feature: '',
+    mutant: null,
+    sources: {},
+    pr: null,
   }
   for (const e of events) {
     if (e.t > playheadMs) break
@@ -155,6 +178,9 @@ export function applyEventsUpTo(events, playheadMs) {
       state.injected = e
       state.feature = e.feature
       state.featureTitle = e.feature_title
+      state.mutant = e.mutant || null
+      state.sources = e.sources || {}
+      state.pr = null
       state.lanes = {}
       state.order = []
       for (let i = 1; i <= (e.n || 0); i++) state.lanes['agent-' + i] = { agent: 'agent-' + i }
@@ -180,6 +206,7 @@ export function applyEventsUpTo(events, playheadMs) {
         edits: e.edits,
         error: e.error,
         diff: e.diff,
+        editList: e.edit_list || [],
         model: e.model,
       })
       if (!state.order.includes(e.agent)) state.order.push(e.agent)
@@ -206,6 +233,8 @@ export function applyEventsUpTo(events, playheadMs) {
     } else if (e.type === 'error') {
       state.stage = 'error'
       state.error = e.error
+    } else if (e.type === 'pr') {
+      state.pr = e
     }
   }
   return state
@@ -216,11 +245,11 @@ export function liveEventToCanonical(ev) {
   const t = ev.ms ?? ev.t_ms ?? 0
   switch (ev.stage) {
     case 'injected':
-      return { t, type: 'injected', feature: ev.feature, feature_title: ev.feature_title, n: ev.n, deploy_id: ev.deploy_id }
+      return { t, type: 'injected', feature: ev.feature, feature_title: ev.feature_title, n: ev.n, deploy_id: ev.deploy_id, mutant: ev.mutant || null, sources: ev.sources || {} }
     case 'detected':
       return { t, type: 'detected', incident: ev.incident, samples: ev.samples || [] }
     case 'candidate':
-      return { t, type: 'candidate', agent: ev.agent, tokens: ev.tokens, tok_s: ev.tok_s, edits: ev.edits, error: ev.error, diff: ev.diff || '' }
+      return { t, type: 'candidate', agent: ev.agent, tokens: ev.tokens, tok_s: ev.tok_s, edits: ev.edits, error: ev.error, diff: ev.diff || '', edit_list: ev.edit_list || [] }
     case 'gates':
       return { t, type: 'gates', agent: ev.agent, gates: ev.gates, passed: ev.passed, reasons: ev.reasons || {} }
     case 'verified':
@@ -231,6 +260,8 @@ export function liveEventToCanonical(ev) {
       return { t, type: 'unhealed', incident: ev.incident, feature: ev.feature, feature_title: ev.feature_title, timings: ev.timings || {} }
     case 'error':
       return { t, type: 'error', error: ev.error }
+    case 'pr':
+      return { t, type: 'pr', status: ev.status, kind: ev.kind, url: ev.url, title: ev.title, repo: ev.repo, error: ev.error, incident: ev.incident }
     default:
       return null
   }

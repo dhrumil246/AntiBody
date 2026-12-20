@@ -94,7 +94,7 @@ export default function ReplayBrowser({ incidents = [], initialIncidentId, onHom
       </header>
 
       <main className="relative mx-auto grid max-w-7xl gap-5 px-4 py-6 sm:px-6 lg:grid-cols-12">
-        <aside className="flex flex-col gap-3 lg:col-span-4">
+        <aside className="flex flex-col gap-3 lg:col-span-3">
           <div className="glass rounded-2xl p-3">
             <div className="flex flex-wrap gap-1.5">
               {['all', ...features].map((f) => (
@@ -157,10 +157,10 @@ export default function ReplayBrowser({ incidents = [], initialIncidentId, onHom
                     <span className="text-mute/60">·</span>
                     <span>{i.file}</span>
                   </div>
-                  <div className="mt-1.5 flex items-center gap-3 font-mono text-[11px]">
-                    <span className="text-teal">detect→swap {fmtMs(d2s)}</span>
+                  <div className="mt-1.5 flex items-center gap-3 whitespace-nowrap font-mono text-[11px]">
+                    <span className="text-teal">heal {fmtMs(d2s)}</span>
                     <span className="text-mute">
-                      {i.failed_requests}/{i.total_requests} failed
+                      {i.failed_requests}/{i.total_requests} 5xx
                     </span>
                     {i.winner && <span className="text-good">{i.winner}</span>}
                   </div>
@@ -175,7 +175,7 @@ export default function ReplayBrowser({ incidents = [], initialIncidentId, onHom
           </div>
         </aside>
 
-        <section className="lg:col-span-8">
+        <section className="min-w-0 lg:col-span-9">
           {loading && !evidence && (
             <div className="glass rounded-2xl p-10 text-center text-sm text-mute">
               Loading incident evidence…

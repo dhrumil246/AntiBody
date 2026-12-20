@@ -32,7 +32,7 @@ PROMPT_PATH = Path(__file__).resolve().parent.parent / "prompts" / "agent.md"
 
 
 def _system_prompt() -> str:
-    return PROMPT_PATH.read_text()
+    return PROMPT_PATH.read_text(encoding="utf-8")
 
 
 def build_prompt(incident: Incident, source: dict[str, str], strategy: str) -> tuple[str, str]:

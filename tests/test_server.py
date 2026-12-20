@@ -58,3 +58,34 @@ def test_incidents_lists_saved_evidence(tmp_path):
     assert "-a" in detail["winner_diff"] and "+b" in detail["winner_diff"]
     assert client.get("/incidents/nope").status_code == 404
     assert "<title>Antibody" in client.get("/").text
+
+
+def test_plant_menu_config_postmortem_and_sources(tmp_path):
+    ab = Antibody(ROOT, "fake", 1, llm=FakeLLM([]), incidents_dir=ROOT / "runs/incidents")
+    client = TestClient(create_app(ab))
+    cfg = client.get("/config").json()
+    assert cfg["pr_repo"] is None and len(cfg["features"]) == 3
+    menu = client.get("/plant/wishlist").json()
+    assert menu["title"] == "Wishlist" and menu["sites"]
+    assert client.get("/plant/nope").status_code == 404
+    first = client.get("/incidents").json()[0]["id"]
+    detail = client.get(f"/incidents/{first}").json()
+    m = detail["deploy"]["mutant"]["edit"]
+    assert m["new"] in detail["sources"][m["path"]].replace("\r\n", "\n")
+    pm = client.get(f"/incidents/{first}/postmortem")
+    assert pm.status_code == 200 and "# Postmortem" in pm.text
+    assert client.get("/incidents/nope/postmortem").status_code == 404
+
+
+def test_plant_rejects_bad_input_and_cross_origin(tmp_path):
+    ab = Antibody(ROOT, "fake", 1, llm=FakeLLM([]), incidents_dir=tmp_path)
+    client = TestClient(create_app(ab))
+    assert client.post("/plant", json={"feature": "nope"}).status_code == 400
+    r = client.post("/plant", json={"feature": "wishlist",
+                                    "custom": {"path": "shop/pricing.py", "line": 1,
+                                               "text": "def broken("}})
+    assert r.status_code == 422 and "compile" in r.json()["error"]
+    assert ab.busy is False
+    r = client.post("/plant", json={"feature": "wishlist", "site_id": "x"},
+                    headers={"origin": "https://evil.example"})
+    assert r.status_code == 403

@@ -3,6 +3,7 @@ import asyncio
 import difflib
 import os
 import random
+import sqlite3
 import time
 from pathlib import Path
 
@@ -15,12 +16,15 @@ from antibody.proxy import Proxy
 from antibody.runner import AppProcess, StartupError
 from antibody.swarm import STRATEGIES, build_prompt, run_swarm
 from antibody.traffic import traffic_loop
-from antibody.types import Candidate, GateReport, HealResult
-from antibody.verify import first_passing, gauntlet, stop_app
+from antibody.pr import PRBot
+from antibody.types import Candidate, Deploy, GateReport, HealResult
+from antibody.verify import _PROCS, first_passing, gauntlet, stop_app
 from antibody.versions import make_version
 
 PROXY_PORT = 8100
 BASE_PORT = 8101
+RESTOCK_BELOW = 15  # synthetic checkouts drain the shop; top it up while idle
+RESTOCK_TO = 50
 BROKEN_PORT = 8102
 ESCALATION_PORT = 8115
 DETECT_TIMEOUT = 20.0
@@ -35,9 +39,28 @@ def _edits_diff(edits) -> str:
     return "".join(parts)
 
 
+def _fresh_db(path: Path) -> None:
+    """Each live app starts from the seeded catalogue, not last session's empty shelves."""
+    for p in (path, path.with_name(path.name + "-wal"), path.with_name(path.name + "-shm"),
+              path.with_name(path.name + "-journal")):
+        try:
+            p.unlink(missing_ok=True)
+        except OSError:
+            pass  # still held open (Windows): the app will reuse it
+
+
+def _restock(db: Path) -> None:
+    conn = sqlite3.connect(db, timeout=2.0)
+    try:
+        with conn:
+            conn.execute("UPDATE products SET stock = ? WHERE stock < ?", (RESTOCK_TO, RESTOCK_BELOW))
+    finally:
+        conn.close()
+
+
 class Antibody:
     def __init__(self, base: Path, model: str, n: int, llm=llm_mod,
-                 incidents_dir: Path = INCIDENTS_DIR):
+                 incidents_dir: Path = INCIDENTS_DIR, pr_repo: str | None = None):
         self.base = Path(base)
         self.model = model
         self.n = n
@@ -48,6 +71,7 @@ class Antibody:
         self.events: asyncio.Queue[dict] = asyncio.Queue()
         self._stop = asyncio.Event()
         self._traffic_task: asyncio.Task | None = None
+        self._restock_task: asyncio.Task | None = None
         self._base_proc: AppProcess | None = None
         self._broken_proc: AppProcess | None = None
         self._broken_log = ""
@@ -56,6 +80,8 @@ class Antibody:
         self._incident_fut: asyncio.Future | None = None
         self._t0 = 0.0
         self.detector = Detector(window_s=1.0, min_failures=3, log_tail=self._log_tail)
+        self._last_customer = 0.0
+        self.pr = PRBot(pr_repo, self.base, self._emit_now) if pr_repo else None
 
     def _log_tail(self) -> str:
         if self._broken_proc is not None:
@@ -71,28 +97,78 @@ class Antibody:
         ev.update(kw)
         self.events.put_nowait(ev)
 
+    def _emit_now(self, stage: str, **kw) -> None:
+        """An event outside a break's timeline (PR progress): no t_ms offset."""
+        self.events.put_nowait({"stage": stage, **kw})
+
     async def up(self) -> None:
         await self.proxy.start()
         base_version = make_version(self.base, [], "live-base")
-        self._base_proc = AppProcess(base_version, BASE_PORT, Path("runs/tmp/live.db"))
+        live_db = Path("runs/tmp/live.db")
+        _fresh_db(live_db)
+        self._base_proc = AppProcess(base_version, BASE_PORT, live_db)
         await self._base_proc.start()
         self._live_proc = self._base_proc
         self._live_port = BASE_PORT
         self._traffic_task = asyncio.create_task(
             traffic_loop(f"http://127.0.0.1:{self.proxy.port}", self._on_samples, self._stop, rps=40))
+        self._restock_task = asyncio.create_task(self._restock_loop())
+
+    def _live_db(self) -> Path | None:
+        if self._live_port == BASE_PORT and self._base_proc is not None:
+            return self._base_proc.db_path
+        proc = _PROCS.get(self._live_port)
+        return proc.db_path if proc is not None else None
+
+    async def _restock_loop(self) -> None:
+        """Hours of synthetic orders empty the shelves, and then every cart looks broken."""
+        while not self._stop.is_set():
+            try:
+                await asyncio.wait_for(self._stop.wait(), timeout=5.0)
+            except asyncio.TimeoutError:
+                pass
+            db = self._live_db()
+            if self.busy or db is None or not db.exists():
+                continue
+            try:
+                await asyncio.to_thread(_restock, db)
+            except sqlite3.Error:
+                pass  # the app owns this file; try again next round
 
     async def close(self) -> None:
         self._stop.set()
         if self._traffic_task is not None:
             await self._traffic_task
+        if self._restock_task is not None:
+            await self._restock_task
         if self._broken_proc is not None:
             await self._broken_proc.stop()
         if self._base_proc is not None:
             await self._base_proc.stop()
         await stop_app(self._live_port)
         await self.proxy.stop()
+        if self.pr is not None:
+            await self.pr.drain()
+
+    def _on_customer(self, samples) -> None:
+        """Throttled feed of what one customer's screen got, for the storefront view."""
+        if not samples or self.events.qsize() > 100:
+            return  # nobody is reading the stream: don't let it grow
+        now = time.time()
+        bad = next((s for s in samples if not s.ok), None)
+        if now - self._last_customer < (0.15 if bad else 0.5):
+            return
+        self._last_customer = now
+        s = bad or samples[-1]
+        self.events.put_nowait({
+            "stage": "customer", "ts": now, "journey": s.journey, "ok": bad is None,
+            "method": s.method, "path": s.path, "status": s.status, "invariant": s.invariant,
+            "detail": s.detail, "response": (s.response or "")[:900], "seed": s.seed,
+            "body": s.body,
+        })
 
     def _on_samples(self, samples) -> None:
+        self._on_customer(samples)
         fut = self._incident_fut
         if fut is None or fut.done():
             return
@@ -101,15 +177,18 @@ class Antibody:
         if inc is not None and not fut.done():
             fut.set_result((inc, now))
 
-    async def break_once(self, rng: random.Random, _already_busy: bool = False) -> HealResult:
+    async def break_once(self, rng: random.Random, _already_busy: bool = False,
+                         deploy: Deploy | None = None) -> HealResult:
+        """Ship a feature deploy carrying a bug, then heal it. A planted deploy is prebuilt."""
         if self.busy and not _already_busy:
             raise RuntimeError("busy")
         self.busy = True
         self._t0 = time.time()
         t0 = self._t0
         try:
-            feature = rng.choice(list_features(self.base / "deploys"))
-            deploy = await build_deploy(self.base, feature, rng)
+            if deploy is None:
+                feature = rng.choice(list_features(self.base / "deploys"))
+                deploy = await build_deploy(self.base, feature, rng)
             title = load_feature(deploy.feature, self.base / "deploys")[0]
             # Every deploy is built from base: the previous heal is replaced, never stacked.
             # ponytail: one live app at a time; concurrent tenants would need per-customer versions.
@@ -117,7 +196,9 @@ class Antibody:
                 await self._broken_proc.stop()
                 self._broken_proc = None
             self._broken_log = ""
-            broken = AppProcess(deploy.version_dir, BROKEN_PORT, Path("runs/tmp/broken.db"))
+            broken_db = Path("runs/tmp/broken.db")
+            _fresh_db(broken_db)
+            broken = AppProcess(deploy.version_dir, BROKEN_PORT, broken_db)
             try:
                 await broken.start()
                 self._broken_proc = broken
@@ -126,8 +207,16 @@ class Antibody:
             self.proxy.set_upstream(BROKEN_PORT)
             t_swap = time.time()
             inject_ms = int((t_swap - t0) * 1000)
-            self._emit("injected", feature=feature, feature_title=title, deploy_id=deploy.id,
-                       ms=inject_ms, n=self.n)
+            source = {f"shop/{p.name}": p.read_text(encoding="utf-8")
+                      for p in sorted((deploy.version_dir / "shop").glob("*.py"))}
+            m = deploy.mutant
+            self._emit("injected", feature=deploy.feature, feature_title=title,
+                       deploy_id=deploy.id, ms=inject_ms, n=self.n,
+                       mutant={"path": m.path, "line": m.line, "operator": m.operator,
+                               "before": m.edit.old, "after": m.edit.new, "planted": m.planted},
+                       sources={k: v for k, v in source.items() if v.strip()})
+            if self.pr is not None:
+                self.pr.on_deploy(deploy, title)
 
             self.detector.reset()
             self.detector.deploy_id = deploy.id
@@ -150,8 +239,6 @@ class Antibody:
                                  "detail": s.detail, "response": (s.response or "")[:300]}
                                 for s in incident.samples[:8]])
 
-            source = {f"shop/{p.name}": p.read_text()
-                      for p in sorted((deploy.version_dir / "shop").glob("*.py"))}
             candidates: list[Candidate] = []
             reports: list[GateReport] = []
             times = {"first": None, "last": None}
@@ -166,6 +253,8 @@ class Antibody:
                     self._emit("candidate", agent=c.agent, tokens=c.tokens, tok_s=tok_s,
                                edits=len(c.edits), error=c.error,
                                diff=_edits_diff(c.edits) if c.error is None else "",
+                               edit_list=[{"path": e.path, "old": e.old[:2000], "new": e.new[:2000]}
+                                          for e in c.edits] if c.error is None else [],
                                ms=int((now - t0) * 1000))
                     candidates.append(c)
                     yield c
@@ -251,6 +340,8 @@ class Antibody:
                 total_requests=total, escalated=escalated,
             )
             save_evidence(result, self.incidents_dir)
+            if self.pr is not None:
+                self.pr.after_heal(result, title)
             return result
         finally:
             self.busy = False

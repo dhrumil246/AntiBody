@@ -10,14 +10,15 @@ from pathlib import Path
 from typing import AsyncIterator
 
 from antibody.edits import EditError
-from antibody.runner import AppProcess, StartupError
+from antibody.runner import ENV_ALLOWLIST, AppProcess, StartupError
 from antibody.traffic import replay_samples
 from antibody.types import Candidate, Deploy, GateReport, Incident
 from antibody.versions import make_version
 
 TESTS_ROOT = Path(__file__).resolve().parent.parent
 PORT_BASE = 8110
-PYTEST_TIMEOUT = 10.0
+PORT_SPAN = 5  # 8110-8114; the escalation lane has 8115
+PYTEST_TIMEOUT = 20.0  # a hang bound, not a speed target: Windows spawns slowly under load
 
 _PROCS: dict[int, AppProcess] = {}
 
@@ -29,7 +30,7 @@ async def stop_app(port: int) -> None:
 
 
 def _minimal_env(version: Path) -> dict:
-    env = {k: os.environ[k] for k in ("PATH", "HOME", "LANG", "TMPDIR") if k in os.environ}
+    env = {k: os.environ[k] for k in ENV_ALLOWLIST if k in os.environ}
     env["SHOP_DIR"] = str(version)
     return env
 
@@ -137,8 +138,9 @@ async def first_passing(live_dir: Path, deploy: Deploy, incident: Incident,
                         candidates: AsyncIterator[Candidate], max_parallel: int = 3
                         ) -> tuple[Candidate | None, list[GateReport], int]:
     free: asyncio.Queue[int] = asyncio.Queue()
-    for i in range(max_parallel):
-        free.put_nowait(PORT_BASE + i)
+    # The last heal's winner is still serving traffic from one of these ports: skip it.
+    for port in [p for p in range(PORT_BASE, PORT_BASE + PORT_SPAN) if p not in _PROCS][:max_parallel]:
+        free.put_nowait(port)
     running: dict[asyncio.Task, tuple[Candidate, int]] = {}
     reports: list[GateReport] = []
     winner: Candidate | None = None

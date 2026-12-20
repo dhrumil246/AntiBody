@@ -12,6 +12,7 @@ export default function ReplayTheater({
   loop = false,
   caption,
   compact = false,
+  wide = true,
   onEnd,
 }) {
   const onEndRef = useRef(onEnd)
@@ -73,6 +74,8 @@ export default function ReplayTheater({
     models: evidence.models || [],
     winner_diff: evidence.winner_diff || '',
     winner: evidence.winner,
+    incidentId: evidence.incident?.id,
+    pr: evidence.pr ? { status: 'opened', ...evidence.pr } : null,
   }
   const cap = caption ? caption(state, playhead, timeline) : null
   const pct = Math.min(100, (playhead / dur) * 100)
@@ -86,7 +89,18 @@ export default function ReplayTheater({
         </div>
       )}
 
-      <IncidentTheater state={state} meta={meta} />
+      <IncidentTheater
+        state={state}
+        meta={meta}
+        wide={wide}
+        idle={
+          <div className="flex h-[240px] flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-line text-center">
+            <span className="pulse-coral h-2.5 w-2.5 rounded-full bg-coral" />
+            <div className="font-display text-xl font-bold">A bug is about to go live on {meta.feature_title || 'a feature deploy'}.</div>
+            <p className="max-w-md text-sm text-mute">Replaying saved evidence: every event below happened in a real run.</p>
+          </div>
+        }
+      />
 
       <div className="glass flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3">
         <button

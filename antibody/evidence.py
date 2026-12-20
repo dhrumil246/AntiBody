@@ -13,12 +13,12 @@ def save(result: HealResult, out_dir: Path = INCIDENTS_DIR) -> Path:
     data = result.to_dict()
     data["models"] = sorted({c.model for c in result.candidates} | (
         {result.winner.model} if result.winner else set()))
-    path.write_text(json.dumps(data, indent=2, default=str))
+    path.write_text(json.dumps(data, indent=2, default=str), encoding="utf-8")
     return path
 
 
 def load(path: Path) -> HealResult:
-    return HealResult.from_dict(json.loads(Path(path).read_text()))
+    return HealResult.from_dict(json.loads(Path(path).read_text(encoding="utf-8")))
 
 
 def replay(path: Path, base: Path | None = None, port: int = 8116) -> dict:

@@ -4,7 +4,7 @@ import { fetchIncident, fetchIncidents } from '../lib/api.js'
 import ReplayTheater from './ReplayTheater.jsx'
 import { Pill, Wordmark, fmtMs } from './ui.jsx'
 
-const PREFERRED = 'inc-1797532052974-8eafec'
+const PREFERRED = 'inc-1797532372203-41132d'
 
 function pickIncident(list) {
   if (list.find((i) => i.id === PREFERRED)) return PREFERRED

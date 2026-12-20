@@ -1,6 +1,7 @@
 import argparse
 import asyncio
 import os
+import sys
 import time
 from pathlib import Path
 
@@ -153,6 +154,9 @@ def main() -> None:
     sp.add_argument("--n", type=int, default=int(os.environ.get("ANTIBODY_SWARM_N", 8)))
     sp.add_argument("--swarm", action="store_true", help="run one live swarm on a hand-made incident")
     args = ap.parse_args()
+    if hasattr(sys.stdout, "reconfigure"):
+        # Windows consoles default to cp1252, which cannot print the reports' arrows
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     if args.cmd == "up":
         _up()

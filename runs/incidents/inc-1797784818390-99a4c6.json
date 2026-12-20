@@ -1,0 +1,227 @@
+{
+  "incident": {
+    "id": "inc-1797784818390-99a4c6",
+    "deploy_id": "wishlist-775740dd",
+    "detected_at": 1797784818.3907044,
+    "samples": [
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/188",
+        "body": null,
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "line_total",
+        "ok": false,
+        "detail": "line_cents == unit_cents * qty",
+        "seed": 221639366
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/188",
+        "body": null,
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "subtotal",
+        "ok": false,
+        "detail": "expected 11998",
+        "seed": 221639366
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/188",
+        "body": null,
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "discount",
+        "ok": false,
+        "detail": "expected 1199",
+        "seed": 221639366
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/188",
+        "body": null,
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "tax",
+        "ok": false,
+        "detail": "expected 864",
+        "seed": 221639366
+      },
+      {
+        "journey": "bulk_discount",
+        "method": "GET",
+        "path": "/cart/188",
+        "body": null,
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "total",
+        "ok": false,
+        "detail": "expected 11663",
+        "seed": 221639366
+      }
+    ],
+    "log_tail": ""
+  },
+  "deploy": {
+    "id": "wishlist-775740dd",
+    "feature": "wishlist",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_WISHLIST: dict[str, list[int]] = {}\n\n\n@app.post(\"/wishlist/{user}\")\ndef add_wishlist(user: str, body: dict):\n    product_id = body.get(\"product_id\")\n    conn = db.connect(db_path())\n    prod = conn.execute(\"SELECT id FROM products WHERE id = ?\", (product_id,)).fetchone()\n    conn.close()\n    if prod is None:\n        raise HTTPException(status_code=404, detail=\"product not found\")\n    ids = _WISHLIST.setdefault(user, [])\n    if product_id not in ids:\n        ids.append(product_id)\n    return ids\n\n\n@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    return _WISHLIST.get(user, [])\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/app.py",
+      "line": 30,
+      "operator": "sql_clause",
+      "before": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci \"\n        \"JOIN products p ON p.id = ci.product_id WHERE ci.cart_id = ? ORDER BY ci.product_id\",\n",
+      "after": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id ORDER BY ci.product_id\",\n",
+      "edit": {
+        "path": "shop/app.py",
+        "old": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci \"\n        \"JOIN products p ON p.id = ci.product_id WHERE ci.cart_id = ? ORDER BY ci.product_id\",\n",
+        "new": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id ORDER BY ci.product_id\",\n"
+      },
+      "planted": false
+    },
+    "version_dir": "runs\\tmp\\versions\\inject-wishlist-775740dd-3"
+  },
+  "winner": {
+    "agent": "agent-2",
+    "model": "firerouter",
+    "edits": [
+      {
+        "path": "shop/app.py",
+        "old": "\"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id ORDER BY ci.product_id\",",
+        "new": "\"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id WHERE ci.cart_id = ? ORDER BY ci.product_id\","
+      }
+    ],
+    "started": 1797784819.0686843,
+    "finished": 1797784820.6256642,
+    "tokens": 101,
+    "error": null
+  },
+  "candidates": [
+    {
+      "agent": "agent-2",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "\"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id ORDER BY ci.product_id\",",
+          "new": "\"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id WHERE ci.cart_id = ? ORDER BY ci.product_id\","
+        }
+      ],
+      "started": 1797784819.0686843,
+      "finished": 1797784820.6256642,
+      "tokens": 101,
+      "error": null
+    },
+    {
+      "agent": "agent-7",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "\"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id ORDER BY ci.product_id\",",
+          "new": "\"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id WHERE ci.cart_id = ? ORDER BY ci.product_id\","
+        }
+      ],
+      "started": 1797784819.0856845,
+      "finished": 1797784821.3914883,
+      "tokens": 101,
+      "error": null
+    },
+    {
+      "agent": "agent-4",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id ORDER BY ci.product_id\",\n        (cart_id,),",
+          "new": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id WHERE ci.cart_id = ? ORDER BY ci.product_id\",\n        (cart_id,),"
+        }
+      ],
+      "started": 1797784819.0756843,
+      "finished": 1797784821.3934896,
+      "tokens": 118,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-2",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": true,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {},
+      "passed": true,
+      "ms": 5667,
+      "details": {
+        "V2": "6 passed in 1.19s",
+        "V3": "5 samples replayed clean",
+        "V4": "2 passed in 0.59s",
+        "V5": "6 passed in 0.61s",
+        "V1": "edits applied \u00b7 app started"
+      }
+    }
+  ],
+  "timings": {
+    "inject": 14123,
+    "detect": 14169,
+    "first_candidate": 16404,
+    "verified": 22078,
+    "swapped": 22078
+  },
+  "failed_requests": 19,
+  "total_requests": 101,
+  "escalated": false,
+  "memory": [
+    {
+      "incident": "inc-1797532038640-e5cdc5",
+      "feature": "wishlist",
+      "operator": "sql_clause",
+      "path": "shop/app.py",
+      "line": "30",
+      "agent": "agent-2",
+      "old": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id ORDER BY ci.product_id\",\n        (cart_id,),",
+      "new": "        \"SELECT ci.product_id, ci.qty, p.price_cents FROM cart_items ci JOIN products p ON p.id = ci.product_id WHERE ci.cart_id = ? ORDER BY ci.product_id\",\n        (cart_id,),",
+      "kind": "exact"
+    },
+    {
+      "incident": "inc-1797531110269-8bf247",
+      "feature": "gift_cards",
+      "operator": "delete_stmt",
+      "path": "shop/app.py",
+      "line": "205",
+      "agent": "agent-6",
+      "old": "    pass\n    view = cart_view(conn, cart_id)",
+      "new": "    _GIFT_APPLIED[cart_id] = GIFT_CODES[code]\n    view = cart_view(conn, cart_id)",
+      "kind": "similar"
+    },
+    {
+      "incident": "inc-1797531119819-8b8378",
+      "feature": "gift_cards",
+      "operator": "drop_none_check",
+      "path": "shop/app.py",
+      "line": "106",
+      "agent": "agent-6",
+      "old": "    if prod is not None:\n        conn.close()\n        raise HTTPException(status_code=404, detail=\"product not found\")",
+      "new": "    if prod is None:\n        conn.close()\n        raise HTTPException(status_code=404, detail=\"product not found\")",
+      "kind": "similar"
+    }
+  ],
+  "models": [
+    "firerouter"
+  ]
+}

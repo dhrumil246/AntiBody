@@ -60,7 +60,7 @@ function Intro() {
         <span className="text-teal text-glow-teal">Watch it heal.</span>
       </h1>
       <p className="mt-8 max-w-2xl text-lg text-ink/85">
-        Your deploy broke at 2am. It already fixed itself — 2.62s, no rollback.
+        Your deploy broke at 2am. It already fixed itself, in seconds, with no rollback.
       </p>
       <div className="mt-10 flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-mute">
         <span className="h-1.5 w-1.5 rounded-full bg-teal shadow-[0_0_8px_#5eead4]" />
@@ -87,9 +87,9 @@ function Proof({ incident }) {
 
       <div className="mt-10 grid w-full max-w-4xl grid-cols-1 gap-4 sm:grid-cols-3">
         {[
-          ['25 / 30', 'healed · fast model'],
+          ['57 / 60', 'healed · latest benchmark'],
           [fmtMs(d2s), 'this incident · detect→swap'],
-          ['67 / 67', 'incidents replay offline'],
+          ['136 / 136', 'incidents replay offline'],
         ].map(([num, label], i) => (
           <motion.div
             key={label}

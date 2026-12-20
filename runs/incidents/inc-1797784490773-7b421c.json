@@ -1,0 +1,242 @@
+{
+  "incident": {
+    "id": "inc-1797784490773-7b421c",
+    "deploy_id": "wishlist-4a0c9ca2",
+    "detected_at": 1797784490.7736578,
+    "samples": [
+      {
+        "journey": "bad_qty",
+        "method": "POST",
+        "path": "/cart/42/items",
+        "body": {
+          "product_id": 7,
+          "qty": 46
+        },
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "status",
+        "ok": false,
+        "detail": "qty=46 must be rejected",
+        "seed": 387083748
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/43",
+        "body": null,
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "line_total",
+        "ok": false,
+        "detail": "line_cents == unit_cents * qty",
+        "seed": 182049096
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/43",
+        "body": null,
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "subtotal",
+        "ok": false,
+        "detail": "expected 27998",
+        "seed": 182049096
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/43",
+        "body": null,
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "discount",
+        "ok": false,
+        "detail": "expected 2799",
+        "seed": 182049096
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/43",
+        "body": null,
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "tax",
+        "ok": false,
+        "detail": "expected 2016",
+        "seed": 182049096
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/43",
+        "body": null,
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "total",
+        "ok": false,
+        "detail": "expected 27215",
+        "seed": 182049096
+      }
+    ],
+    "log_tail": ""
+  },
+  "deploy": {
+    "id": "wishlist-4a0c9ca2",
+    "feature": "wishlist",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_WISHLIST: dict[str, list[int]] = {}\n\n\n@app.post(\"/wishlist/{user}\")\ndef add_wishlist(user: str, body: dict):\n    product_id = body.get(\"product_id\")\n    conn = db.connect(db_path())\n    prod = conn.execute(\"SELECT id FROM products WHERE id = ?\", (product_id,)).fetchone()\n    conn.close()\n    if prod is None:\n        raise HTTPException(status_code=404, detail=\"product not found\")\n    ids = _WISHLIST.setdefault(user, [])\n    if product_id not in ids:\n        ids.append(product_id)\n    return ids\n\n\n@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    return _WISHLIST.get(user, [])\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/pricing.py",
+      "line": 2,
+      "operator": "swap_arith",
+      "before": "    return unit_cents * qty\n",
+      "after": "    return unit_cents // qty\n",
+      "edit": {
+        "path": "shop/pricing.py",
+        "old": "    return unit_cents * qty\n",
+        "new": "    return unit_cents // qty\n"
+      },
+      "planted": false
+    },
+    "version_dir": "runs\\tmp\\versions\\inject-wishlist-4a0c9ca2-0"
+  },
+  "winner": {
+    "agent": "agent-2",
+    "model": "firerouter",
+    "edits": [
+      {
+        "path": "shop/pricing.py",
+        "old": "def line_cents(unit_cents: int, qty: int) -> int:\n    return unit_cents // qty",
+        "new": "def line_cents(unit_cents: int, qty: int) -> int:\n    return unit_cents * qty"
+      }
+    ],
+    "started": 1797784491.27408,
+    "finished": 1797784492.9637737,
+    "tokens": 88,
+    "error": null
+  },
+  "candidates": [
+    {
+      "agent": "agent-2",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/pricing.py",
+          "old": "def line_cents(unit_cents: int, qty: int) -> int:\n    return unit_cents // qty",
+          "new": "def line_cents(unit_cents: int, qty: int) -> int:\n    return unit_cents * qty"
+        }
+      ],
+      "started": 1797784491.27408,
+      "finished": 1797784492.9637737,
+      "tokens": 88,
+      "error": null
+    },
+    {
+      "agent": "agent-1",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/pricing.py",
+          "old": "def line_cents(unit_cents: int, qty: int) -> int:\n    return unit_cents // qty",
+          "new": "def line_cents(unit_cents: int, qty: int) -> int:\n    return unit_cents * qty"
+        }
+      ],
+      "started": 1797784491.2714868,
+      "finished": 1797784493.4987297,
+      "tokens": 83,
+      "error": null
+    },
+    {
+      "agent": "agent-8",
+      "model": "firerouter",
+      "edits": [
+        {
+          "path": "shop/pricing.py",
+          "old": "def line_cents(unit_cents: int, qty: int) -> int:\n    return unit_cents // qty",
+          "new": "def line_cents(unit_cents: int, qty: int) -> int:\n    return unit_cents * qty"
+        }
+      ],
+      "started": 1797784491.2811189,
+      "finished": 1797784493.5027778,
+      "tokens": 83,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-2",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": true,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {},
+      "passed": true,
+      "ms": 6269,
+      "details": {
+        "V2": "6 passed in 0.96s",
+        "V3": "7 samples replayed clean",
+        "V4": "2 passed in 0.64s",
+        "V5": "6 passed in 0.86s",
+        "V1": "edits applied \u00b7 app started"
+      }
+    }
+  ],
+  "timings": {
+    "inject": 4139,
+    "detect": 4177,
+    "first_candidate": 6368,
+    "verified": 12674,
+    "swapped": 12674
+  },
+  "failed_requests": 2,
+  "total_requests": 378,
+  "escalated": false,
+  "memory": [
+    {
+      "incident": "inc-1797531873445-727f83",
+      "feature": "wishlist",
+      "operator": "swap_arith",
+      "path": "shop/pricing.py",
+      "line": "2",
+      "agent": "agent-6",
+      "old": "def line_cents(unit_cents: int, qty: int) -> int:\n    return unit_cents // qty",
+      "new": "def line_cents(unit_cents: int, qty: int) -> int:\n    return unit_cents * qty",
+      "kind": "exact"
+    },
+    {
+      "incident": "inc-1797531110269-8bf247",
+      "feature": "gift_cards",
+      "operator": "delete_stmt",
+      "path": "shop/app.py",
+      "line": "205",
+      "agent": "agent-6",
+      "old": "    pass\n    view = cart_view(conn, cart_id)",
+      "new": "    _GIFT_APPLIED[cart_id] = GIFT_CODES[code]\n    view = cart_view(conn, cart_id)",
+      "kind": "similar"
+    },
+    {
+      "incident": "inc-1797531119819-8b8378",
+      "feature": "gift_cards",
+      "operator": "drop_none_check",
+      "path": "shop/app.py",
+      "line": "106",
+      "agent": "agent-6",
+      "old": "    if prod is not None:\n        conn.close()\n        raise HTTPException(status_code=404, detail=\"product not found\")",
+      "new": "    if prod is None:\n        conn.close()\n        raise HTTPException(status_code=404, detail=\"product not found\")",
+      "kind": "similar"
+    }
+  ],
+  "models": [
+    "firerouter"
+  ]
+}

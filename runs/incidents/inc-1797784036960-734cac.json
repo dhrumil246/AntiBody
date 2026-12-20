@@ -1,0 +1,182 @@
+{
+  "incident": {
+    "id": "inc-1797784036960-734cac",
+    "deploy_id": "wishlist-d3078bee",
+    "detected_at": 1797784036.9601414,
+    "samples": [
+      {
+        "journey": "bad_qty",
+        "method": "POST",
+        "path": "/cart/1/items",
+        "body": {
+          "product_id": 3,
+          "qty": 0
+        },
+        "status": 200,
+        "response": "{\"detail\":\"invalid qty\"}",
+        "invariant": "status",
+        "ok": false,
+        "detail": "qty=0 must be rejected",
+        "seed": 1424844155
+      }
+    ],
+    "log_tail": ""
+  },
+  "deploy": {
+    "id": "wishlist-d3078bee",
+    "feature": "wishlist",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_WISHLIST: dict[str, list[int]] = {}\n\n\n@app.post(\"/wishlist/{user}\")\ndef add_wishlist(user: str, body: dict):\n    product_id = body.get(\"product_id\")\n    conn = db.connect(db_path())\n    prod = conn.execute(\"SELECT id FROM products WHERE id = ?\", (product_id,)).fetchone()\n    conn.close()\n    if prod is None:\n        raise HTTPException(status_code=404, detail=\"product not found\")\n    ids = _WISHLIST.setdefault(user, [])\n    if product_id not in ids:\n        ids.append(product_id)\n    return ids\n\n\n@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    return _WISHLIST.get(user, [])\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/app.py",
+      "line": 115,
+      "operator": "status_code",
+      "before": "        raise HTTPException(status_code=400, detail=\"invalid qty\")\n",
+      "after": "        raise HTTPException(status_code=200, detail=\"invalid qty\")\n",
+      "edit": {
+        "path": "shop/app.py",
+        "old": "        raise HTTPException(status_code=400, detail=\"invalid qty\")\n",
+        "new": "        raise HTTPException(status_code=200, detail=\"invalid qty\")\n"
+      },
+      "planted": false
+    },
+    "version_dir": "runs\\tmp\\versions\\inject-wishlist-d3078bee-0"
+  },
+  "winner": {
+    "agent": "agent-2",
+    "model": "nexus",
+    "edits": [
+      {
+        "path": "shop/app.py",
+        "old": "        raise HTTPException(status_code=200, detail=\"invalid qty\")",
+        "new": "        raise HTTPException(status_code=400, detail=\"invalid qty\")"
+      }
+    ],
+    "started": 1797784038.8036082,
+    "finished": 1797784040.4515965,
+    "tokens": 58,
+    "error": null
+  },
+  "candidates": [
+    {
+      "agent": "agent-1",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "        raise HTTPException(status_code=200, detail=\"invalid qty\")",
+          "new": "        raise HTTPException(status_code=400, detail=\"invalid qty\")"
+        }
+      ],
+      "started": 1797784037.2505062,
+      "finished": 1797784040.1951778,
+      "tokens": 58,
+      "error": null
+    },
+    {
+      "agent": "agent-2",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "        raise HTTPException(status_code=200, detail=\"invalid qty\")",
+          "new": "        raise HTTPException(status_code=400, detail=\"invalid qty\")"
+        }
+      ],
+      "started": 1797784038.8036082,
+      "finished": 1797784040.4515965,
+      "tokens": 58,
+      "error": null
+    },
+    {
+      "agent": "agent-6",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "        raise HTTPException(status_code=200, detail=\"invalid qty\")",
+          "new": "        raise HTTPException(status_code=400, detail=\"invalid qty\")"
+        }
+      ],
+      "started": 1797784038.8103666,
+      "finished": 1797784040.453605,
+      "tokens": 58,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-2",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": true,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {},
+      "passed": true,
+      "ms": 6222,
+      "details": {
+        "V2": "6 passed in 0.88s",
+        "V3": "2 samples replayed clean",
+        "V4": "2 passed in 0.64s",
+        "V5": "6 passed in 1.25s",
+        "V1": "edits applied \u00b7 app started"
+      }
+    }
+  ],
+  "timings": {
+    "inject": 3216,
+    "detect": 3434,
+    "first_candidate": 6670,
+    "verified": 13214,
+    "swapped": 13214
+  },
+  "failed_requests": 1,
+  "total_requests": 442,
+  "escalated": false,
+  "memory": [
+    {
+      "incident": "inc-1797531868024-7b1c3c",
+      "feature": "wishlist",
+      "operator": "status_code",
+      "path": "shop/app.py",
+      "line": "115",
+      "agent": "agent-6",
+      "old": "        raise HTTPException(status_code=200, detail=\"invalid qty\")",
+      "new": "        raise HTTPException(status_code=400, detail=\"invalid qty\")",
+      "kind": "exact"
+    },
+    {
+      "incident": "inc-1797531125158-923309",
+      "feature": "wishlist",
+      "operator": "delete_stmt",
+      "path": "shop/app.py",
+      "line": "9",
+      "agent": "agent-4",
+      "old": "pass\n\n\ndef db_path() -> str:",
+      "new": "DEFAULT_DB = str(Path(__file__).resolve().parent.parent / \"shop.db\")\n\n\ndef db_path() -> str:",
+      "kind": "similar"
+    },
+    {
+      "incident": "inc-1797531699970-bae0d1",
+      "feature": "wishlist",
+      "operator": "delete_stmt",
+      "path": "shop/app.py",
+      "line": "9",
+      "agent": "agent-7",
+      "old": "pass\n\n\ndef db_path() -> str:",
+      "new": "DEFAULT_DB = \"shop.db\"\n\n\ndef db_path() -> str:",
+      "kind": "similar"
+    }
+  ],
+  "models": [
+    "nexus"
+  ]
+}

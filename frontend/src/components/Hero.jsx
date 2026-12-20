@@ -4,10 +4,13 @@ import TwoAM from './TwoAM.jsx'
 import SoundToggle from './SoundToggle.jsx'
 import { Wordmark } from './ui.jsx'
 
-// measured, from runs/report/bench.md (n=30 per model, seed 1)
+// measured, n=30 per model, seed 1, same deploys. Windows run: runs/report/bench.md (after the
+// verifier-port fix). macOS run: runs/report/bench-macos.md (before it; faster process start-up).
 const BENCH = [
-  { model: 'nexus', note: 'ultra-fast', healed: '25 / 30', first: '2.90s', swap: '4.17s', d2s: '2.62s', failed: '848 of 17,348' },
-  { model: 'firerouter', note: 'standard', healed: '27 / 30', first: '2.83s', swap: '4.76s', d2s: '2.97s', failed: '1,503 of 25,717' },
+  { model: 'nexus', note: 'ultra-fast', run: 'Windows, latest', healed: '28 / 30', first: '7.20s', swap: '12.98s', d2s: '7.08s', failed: '975 of 9,716' },
+  { model: 'firerouter', note: 'standard', run: 'Windows, latest', healed: '29 / 30', first: '8.16s', swap: '13.40s', d2s: '7.61s', failed: '797 of 9,362' },
+  { model: 'nexus', note: 'ultra-fast', run: 'macOS, earlier', healed: '25 / 30', first: '2.90s', swap: '4.17s', d2s: '2.62s', failed: '848 of 17,348' },
+  { model: 'firerouter', note: 'standard', run: 'macOS, earlier', healed: '27 / 30', first: '2.83s', swap: '4.76s', d2s: '2.97s', failed: '1,503 of 25,717' },
 ]
 
 const PIPE = [
@@ -84,7 +87,7 @@ export default function Hero({ onBreak, onPlant, onWatchReplay, onBrowse, live, 
             >
               Antibody is an immune system for your deploys. It catches a bug from live traffic,
               has eight agents race to patch it, proves the patch through five gates, and swaps
-              it in front of your customers. Median 2.62 seconds from detection. No rollback.
+              it in front of your customers. 57 of 60 seeded bugs healed with no rollback; on a Mac, a median 2.6 seconds from detection.
             </motion.p>
 
             <motion.div
@@ -187,8 +190,10 @@ export default function Hero({ onBreak, onPlant, onWatchReplay, onBrowse, live, 
               Every number here has a receipt.
             </h2>
             <p className="mt-5 max-w-2xl text-base leading-relaxed text-ink/80">
-              Thirty seeded incidents per model on the same deploys. Unhealed incidents stay in the
-              count. All {stats.total || 67} saved incidents replay offline with matching gate results,
+              Thirty seeded incidents per model on the same deploys, run twice: on a Mac, and again on
+              a Windows laptop after fixing a verifier bug that had been turning patches away untested.
+              Windows starts processes more slowly, so every gate costs more there. Unhealed incidents
+              stay in the count. All {stats.total || 67} saved incidents replay offline with matching gate results,
               no API key needed.
             </p>
           </Reveal>
@@ -197,6 +202,7 @@ export default function Hero({ onBreak, onPlant, onWatchReplay, onBrowse, live, 
               <thead>
                 <tr className="border-b border-line text-sm text-mute">
                   <th className="px-6 py-4 font-bold">Model</th>
+                  <th className="px-6 py-4 font-bold">Run</th>
                   <th className="px-6 py-4 font-bold">Healed</th>
                   <th className="px-6 py-4 font-bold">First patch</th>
                   <th className="px-6 py-4 font-bold">Verified swap</th>
@@ -206,11 +212,12 @@ export default function Hero({ onBreak, onPlant, onWatchReplay, onBrowse, live, 
               </thead>
               <tbody className="font-mono tabular-nums">
                 {BENCH.map((b) => (
-                  <tr key={b.model} className="border-b border-line/60 last:border-0">
+                  <tr key={b.model + b.run} className="border-b border-line/60 last:border-0">
                     <td className="px-6 py-5">
                       <span className="font-bold text-ink">{b.model}</span>
                       <span className="ml-2 font-sans text-xs text-mute">{b.note}</span>
                     </td>
+                    <td className="px-6 py-5 font-sans text-sm text-mute">{b.run}</td>
                     <td className="px-6 py-5 text-2xl font-bold text-good">{b.healed}</td>
                     <td className="px-6 py-5 text-ink/85">{b.first}</td>
                     <td className="px-6 py-5 text-ink/85">{b.swap}</td>
@@ -221,7 +228,7 @@ export default function Hero({ onBreak, onPlant, onWatchReplay, onBrowse, live, 
               </tbody>
             </table>
             <div className="border-t border-line/60 px-6 py-3 text-xs text-mute">
-              Medians from the start of the break. Source: runs/report/bench.md and runs/incidents/.
+              Medians from the start of the break. Source: runs/report/bench.md (Windows), runs/report/bench-macos.md and runs/incidents/.
             </div>
           </Reveal>
           <Reveal delay={0.15} className="mt-6">

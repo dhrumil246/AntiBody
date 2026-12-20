@@ -1,0 +1,242 @@
+{
+  "incident": {
+    "id": "inc-1797784199785-ac42b5",
+    "deploy_id": "wishlist-6b337bc1",
+    "detected_at": 1797784199.785493,
+    "samples": [
+      {
+        "journey": "bad_qty",
+        "method": "POST",
+        "path": "/cart/40/items",
+        "body": {
+          "product_id": 3,
+          "qty": 0
+        },
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "status",
+        "ok": false,
+        "detail": "qty=0 must be rejected",
+        "seed": 946067075
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/1",
+        "body": null,
+        "status": 200,
+        "response": "{\"items\":[],\"subtotal_cents\":0,\"discount_cents\":0,\"tax_cents\":0,\"total_cents\":0}",
+        "invariant": "line_total",
+        "ok": false,
+        "detail": "line_cents == unit_cents * qty",
+        "seed": 1002244628
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/1",
+        "body": null,
+        "status": 200,
+        "response": "{\"items\":[],\"subtotal_cents\":0,\"discount_cents\":0,\"tax_cents\":0,\"total_cents\":0}",
+        "invariant": "subtotal",
+        "ok": false,
+        "detail": "expected 13999",
+        "seed": 1002244628
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/1",
+        "body": null,
+        "status": 200,
+        "response": "{\"items\":[],\"subtotal_cents\":0,\"discount_cents\":0,\"tax_cents\":0,\"total_cents\":0}",
+        "invariant": "discount",
+        "ok": false,
+        "detail": "expected 1399",
+        "seed": 1002244628
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/1",
+        "body": null,
+        "status": 200,
+        "response": "{\"items\":[],\"subtotal_cents\":0,\"discount_cents\":0,\"tax_cents\":0,\"total_cents\":0}",
+        "invariant": "tax",
+        "ok": false,
+        "detail": "expected 1008",
+        "seed": 1002244628
+      },
+      {
+        "journey": "cart_totals",
+        "method": "GET",
+        "path": "/cart/1",
+        "body": null,
+        "status": 200,
+        "response": "{\"items\":[],\"subtotal_cents\":0,\"discount_cents\":0,\"tax_cents\":0,\"total_cents\":0}",
+        "invariant": "total",
+        "ok": false,
+        "detail": "expected 13608",
+        "seed": 1002244628
+      }
+    ],
+    "log_tail": ""
+  },
+  "deploy": {
+    "id": "wishlist-6b337bc1",
+    "feature": "wishlist",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_WISHLIST: dict[str, list[int]] = {}\n\n\n@app.post(\"/wishlist/{user}\")\ndef add_wishlist(user: str, body: dict):\n    product_id = body.get(\"product_id\")\n    conn = db.connect(db_path())\n    prod = conn.execute(\"SELECT id FROM products WHERE id = ?\", (product_id,)).fetchone()\n    conn.close()\n    if prod is None:\n        raise HTTPException(status_code=404, detail=\"product not found\")\n    ids = _WISHLIST.setdefault(user, [])\n    if product_id not in ids:\n        ids.append(product_id)\n    return ids\n\n\n@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    return _WISHLIST.get(user, [])\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/app.py",
+      "line": 113,
+      "operator": "off_by_one",
+      "before": "    if item.qty < 1 or new_qty > prod[\"stock\"]:\n",
+      "after": "    if item.qty < 2 or new_qty > prod[\"stock\"]:\n",
+      "edit": {
+        "path": "shop/app.py",
+        "old": "    if item.qty < 1 or new_qty > prod[\"stock\"]:\n",
+        "new": "    if item.qty < 2 or new_qty > prod[\"stock\"]:\n"
+      },
+      "planted": false
+    },
+    "version_dir": "runs\\tmp\\versions\\inject-wishlist-6b337bc1-1"
+  },
+  "winner": {
+    "agent": "agent-2",
+    "model": "nexus",
+    "edits": [
+      {
+        "path": "shop/app.py",
+        "old": "    if item.qty < 2 or new_qty > prod[\"stock\"]:",
+        "new": "    if item.qty < 1 or new_qty > prod[\"stock\"]:"
+      }
+    ],
+    "started": 1797784199.9808152,
+    "finished": 1797784201.464365,
+    "tokens": 64,
+    "error": null
+  },
+  "candidates": [
+    {
+      "agent": "agent-2",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    if item.qty < 2 or new_qty > prod[\"stock\"]:",
+          "new": "    if item.qty < 1 or new_qty > prod[\"stock\"]:"
+        }
+      ],
+      "started": 1797784199.9808152,
+      "finished": 1797784201.464365,
+      "tokens": 64,
+      "error": null
+    },
+    {
+      "agent": "agent-6",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    if item.qty < 2 or new_qty > prod[\"stock\"]:",
+          "new": "    if item.qty < 1 or new_qty > prod[\"stock\"]:"
+        }
+      ],
+      "started": 1797784199.9848158,
+      "finished": 1797784201.6384804,
+      "tokens": 64,
+      "error": null
+    },
+    {
+      "agent": "agent-1",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    if item.qty < 2 or new_qty > prod[\"stock\"]:",
+          "new": "    if item.qty < 1 or new_qty > prod[\"stock\"]:"
+        }
+      ],
+      "started": 1797784199.9788153,
+      "finished": 1797784201.8188195,
+      "tokens": 64,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-2",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": true,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {},
+      "passed": true,
+      "ms": 4561,
+      "details": {
+        "V2": "6 passed in 1.11s",
+        "V3": "7 samples replayed clean",
+        "V4": "2 passed in 0.58s",
+        "V5": "6 passed in 1.02s",
+        "V1": "edits applied \u00b7 app started"
+      }
+    }
+  ],
+  "timings": {
+    "inject": 3130,
+    "detect": 3158,
+    "first_candidate": 4837,
+    "verified": 9407,
+    "swapped": 9407
+  },
+  "failed_requests": 2,
+  "total_requests": 413,
+  "escalated": false,
+  "memory": [
+    {
+      "incident": "inc-1797531930299-3126b6",
+      "feature": "wishlist",
+      "operator": "off_by_one",
+      "path": "shop/app.py",
+      "line": "113",
+      "agent": "agent-3",
+      "old": "    if item.qty < 2 or new_qty > prod[\"stock\"]:",
+      "new": "    if item.qty < 1 or new_qty > prod[\"stock\"]:",
+      "kind": "exact"
+    },
+    {
+      "incident": "inc-1797531110269-8bf247",
+      "feature": "gift_cards",
+      "operator": "delete_stmt",
+      "path": "shop/app.py",
+      "line": "205",
+      "agent": "agent-6",
+      "old": "    pass\n    view = cart_view(conn, cart_id)",
+      "new": "    _GIFT_APPLIED[cart_id] = GIFT_CODES[code]\n    view = cart_view(conn, cart_id)",
+      "kind": "similar"
+    },
+    {
+      "incident": "inc-1797531119819-8b8378",
+      "feature": "gift_cards",
+      "operator": "drop_none_check",
+      "path": "shop/app.py",
+      "line": "106",
+      "agent": "agent-6",
+      "old": "    if prod is not None:\n        conn.close()\n        raise HTTPException(status_code=404, detail=\"product not found\")",
+      "new": "    if prod is None:\n        conn.close()\n        raise HTTPException(status_code=404, detail=\"product not found\")",
+      "kind": "similar"
+    }
+  ],
+  "models": [
+    "nexus"
+  ]
+}

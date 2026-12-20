@@ -1,0 +1,202 @@
+{
+  "incident": {
+    "id": "inc-1797774624128-24a8d5",
+    "deploy_id": "reviews-40c0aeab",
+    "detected_at": 1797774624.1283479,
+    "samples": [
+      {
+        "journey": "cart_totals",
+        "method": "POST",
+        "path": "/cart",
+        "body": null,
+        "status": 0,
+        "response": "",
+        "invariant": "status",
+        "ok": false,
+        "detail": "no cart",
+        "seed": 2145894738
+      },
+      {
+        "journey": "reviews",
+        "method": "GET",
+        "path": "/products",
+        "body": null,
+        "status": 0,
+        "response": "",
+        "invariant": "status",
+        "ok": false,
+        "detail": "no products",
+        "seed": 2103522416
+      },
+      {
+        "journey": "bad_qty",
+        "method": "POST",
+        "path": "/cart",
+        "body": null,
+        "status": 0,
+        "response": "",
+        "invariant": "status",
+        "ok": false,
+        "detail": "no cart",
+        "seed": 1176370239
+      }
+    ],
+    "log_tail": "  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/starlette/applications.py\", line 96, in __call__\n    await self.middleware_stack(scope, receive, send)\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/starlette/middleware/errors.py\", line 186, in __call__\n    raise exc\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/starlette/middleware/errors.py\", line 164, in __call__\n    await self.app(scope, receive, _send)\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/fastapi/telemetry/_asgi.py\", line 164, in __call__\n    await self.app(scope, receive, send)\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/fastapi/_body_limit.py\", line 80, in __call__\n    await self.app(scope, receive, send)\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/starlette/middleware/exceptions.py\", line 63, in __call__\n    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/starlette/_exception_handler.py\", line 53, in wrapped_app\n    raise exc\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/starlette/_exception_handler.py\", line 42, in wrapped_app\n    await app(scope, receive, sender)\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/fastapi/middleware/asyncexitstack.py\", line 18, in __call__\n    await self.app(scope, receive, send)\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/starlette/routing.py\", line 697, in __call__\n    await self.middleware_stack(scope, receive, send)\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/fastapi/routing.py\", line 2965, in app\n    await route.handle(scope, receive, send)\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/fastapi/routing.py\", line 1381, in handle\n    await super().handle(scope, receive, send)\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/starlette/routing.py\", line 303, in handle\n    await self.app(scope, receive, send)\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/fastapi/routing.py\", line 179, in app\n    await wrap_app_handling_exceptions(app, request)(scope, receive, send)\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/starlette/_exception_handler.py\", line 53, in wrapped_app\n    raise exc\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/starlette/_exception_handler.py\", line 42, in wrapped_app\n    await app(scope, receive, sender)\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/fastapi/routing.py\", line 165, in app\n    response = await f(request)\n               ^^^^^^^^^^^^^^^^\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/fastapi/routing.py\", line 769, in app\n    raw_response = await run_endpoint_function(\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/fastapi/routing.py\", line 390, in run_endpoint_function\n    return await run_in_threadpool(\n           ^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/starlette/concurrency.py\", line 34, in run_in_threadpool\n    return await anyio.to_thread.run_sync(func)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/anyio/to_thread.py\", line 65, in run_sync\n    return await get_async_backend().run_sync_in_worker_thread(\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/anyio/_backends/_asyncio.py\", line 2779, in run_sync_in_worker_thread\n    return await future\n           ^^^^^^^^^^^^\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/anyio/_backends/_asyncio.py\", line 1124, in run\n    result = context.run(func, *args)\n             ^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/dhrumilamin/Projects/nexus-ai/.venv/lib/python3.12/site-packages/fastapi/telemetry/_api.py\", line 251, in _run_sync_endpoint\n    return function(**arguments)\n           ^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/dhrumilamin/Projects/nexus-ai/runs/tmp/versions/inject-reviews-40c0aeab-0/shop/app.py\", line 93, in create_cart\n    cart_id = cur.lastrowid\n              ^^^\nNameError: name 'cur' is not defined. Did you mean: 'chr'?"
+  },
+  "deploy": {
+    "id": "reviews-40c0aeab",
+    "feature": "reviews",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_REVIEWS: dict[int, list[int]] = {}\n\n\ndef _review_summary(product_id: int) -> dict:\n    ratings = _REVIEWS.get(product_id, [])\n    count = len(ratings)\n    avg = round(sum(ratings) / count, 2) if count else 0.0\n    return {\"count\": count, \"avg\": avg}\n\n\n@app.post(\"/products/{product_id}/reviews\")\ndef add_review(product_id: int, body: dict):\n    rating = body.get(\"rating\")\n    conn = db.connect(db_path())\n    prod = conn.execute(\"SELECT id FROM products WHERE id = ?\", (product_id,)).fetchone()\n    conn.close()\n    if prod is None:\n        raise HTTPException(status_code=404, detail=\"product not found\")\n    if not isinstance(rating, int) or isinstance(rating, bool) or rating < 1 or rating > 5:\n        raise HTTPException(status_code=400, detail=\"rating must be 1..5\")\n    _REVIEWS.setdefault(product_id, []).append(rating)\n    return _review_summary(product_id)\n\n\n@app.get(\"/products/{product_id}/reviews\")\ndef get_reviews(product_id: int):\n    return _review_summary(product_id)\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/app.py",
+      "line": 91,
+      "operator": "delete_stmt",
+      "before": "    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n",
+      "after": "    pass\n",
+      "edit": {
+        "path": "shop/app.py",
+        "old": "    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n",
+        "new": "    pass\n"
+      }
+    },
+    "version_dir": "runs/tmp/versions/inject-reviews-40c0aeab-0"
+  },
+  "winner": {
+    "agent": "agent-5",
+    "model": "nexus",
+    "edits": [
+      {
+        "path": "shop/app.py",
+        "old": "    conn = db.connect(db_path())\n    pass\n    conn.commit()\n    cart_id = cur.lastrowid",
+        "new": "    conn = db.connect(db_path())\n    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n    conn.commit()\n    cart_id = cur.lastrowid"
+      }
+    ],
+    "started": 1797774624.547029,
+    "finished": 1797774626.403584,
+    "tokens": 92,
+    "error": null
+  },
+  "candidates": [
+    {
+      "agent": "agent-1",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    conn = db.connect(db_path())\n    pass\n    conn.commit()\n    cart_id = cur.lastrowid",
+          "new": "    conn = db.connect(db_path())\n    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n    conn.commit()\n    cart_id = cur.lastrowid"
+        }
+      ],
+      "started": 1797774624.2303019,
+      "finished": 1797774626.402869,
+      "tokens": 92,
+      "error": null
+    },
+    {
+      "agent": "agent-5",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    conn = db.connect(db_path())\n    pass\n    conn.commit()\n    cart_id = cur.lastrowid",
+          "new": "    conn = db.connect(db_path())\n    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n    conn.commit()\n    cart_id = cur.lastrowid"
+        }
+      ],
+      "started": 1797774624.547029,
+      "finished": 1797774626.403584,
+      "tokens": 92,
+      "error": null
+    },
+    {
+      "agent": "agent-7",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    conn = db.connect(db_path())\n    pass\n    conn.commit()\n    cart_id = cur.lastrowid",
+          "new": "    conn = db.connect(db_path())\n    cur = conn.execute(\"INSERT INTO carts DEFAULT VALUES\")\n    conn.commit()\n    cart_id = cur.lastrowid"
+        }
+      ],
+      "started": 1797774624.561285,
+      "finished": 1797774626.4042408,
+      "tokens": 92,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-5",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": true,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {},
+      "passed": true,
+      "ms": 1984,
+      "details": {
+        "V2": "6 passed in 0.21s",
+        "V3": "9 samples replayed clean",
+        "V4": "3 passed in 0.11s",
+        "V5": "6 passed in 0.21s",
+        "V1": "edits applied \u00b7 app started"
+      }
+    }
+  ],
+  "timings": {
+    "inject": 1126,
+    "detect": 1259,
+    "first_candidate": 3536,
+    "verified": 5755,
+    "swapped": 5755
+  },
+  "failed_requests": 79,
+  "total_requests": 312,
+  "escalated": false,
+  "memory": [
+    {
+      "incident": "inc-1797531103865-426510",
+      "feature": "wishlist",
+      "operator": "delete_stmt",
+      "path": "shop/app.py",
+      "line": "211",
+      "agent": "agent-8",
+      "old": "@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    pass",
+      "new": "@app.get(\"/wishlist/{user}\")\ndef get_wishlist(user: str):\n    return _WISHLIST.get(user, [])",
+      "kind": "similar"
+    },
+    {
+      "incident": "inc-1797531110269-8bf247",
+      "feature": "gift_cards",
+      "operator": "delete_stmt",
+      "path": "shop/app.py",
+      "line": "205",
+      "agent": "agent-6",
+      "old": "    pass\n    view = cart_view(conn, cart_id)",
+      "new": "    _GIFT_APPLIED[cart_id] = GIFT_CODES[code]\n    view = cart_view(conn, cart_id)",
+      "kind": "similar"
+    },
+    {
+      "incident": "inc-1797531115471-1d8e0e",
+      "feature": "wishlist",
+      "operator": "delete_stmt",
+      "path": "shop/app.py",
+      "line": "197",
+      "agent": "agent-5",
+      "old": "def add_wishlist(user: str, body: dict):\n    pass\n    conn = db.connect(db_path())\n    prod = conn.execute(\"SELECT id FROM products WHERE id = ?\", (product_id,)).fetchone()",
+      "new": "def add_wishlist(user: str, body: dict):\n    product_id = body.get(\"product_id\")\n    conn = db.connect(db_path())\n    prod = conn.execute(\"SELECT id FROM products WHERE id = ?\", (product_id,)).fetchone()",
+      "kind": "similar"
+    }
+  ],
+  "models": [
+    "nexus"
+  ]
+}

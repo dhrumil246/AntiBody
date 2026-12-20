@@ -532,3 +532,11 @@
 {"ts": 1797532395.618384, "model": "firerouter", "tokens": 111, "seconds": 1.741, "tok_s": 63.8}
 {"ts": 1797532395.838859, "model": "firerouter", "tokens": 111, "seconds": 1.969, "tok_s": 56.4}
 {"ts": 1797532397.6274502, "model": "firerouter", "tokens": 143, "seconds": 3.754, "tok_s": 38.1}
+{"ts": 1797783212.483656, "model": "nexus", "tokens": 52, "seconds": 1.394, "tok_s": 37.3}
+{"ts": 1797783212.536373, "model": "nexus", "tokens": 52, "seconds": 1.446, "tok_s": 35.9}
+{"ts": 1797783212.567051, "model": "nexus", "tokens": 52, "seconds": 1.491, "tok_s": 34.9}
+{"ts": 1797783212.599824, "model": "nexus", "tokens": 52, "seconds": 1.513, "tok_s": 34.4}
+{"ts": 1797783212.631499, "model": "nexus", "tokens": 52, "seconds": 1.569, "tok_s": 33.2}
+{"ts": 1797783212.757194, "model": "nexus", "tokens": 52, "seconds": 1.717, "tok_s": 30.3}
+{"ts": 1797783213.0778491, "model": "nexus", "tokens": 52, "seconds": 2.009, "tok_s": 25.9}
+{"ts": 1797783213.2069702, "model": "nexus", "tokens": 90, "seconds": 2.117, "tok_s": 42.5}

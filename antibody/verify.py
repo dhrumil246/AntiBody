@@ -75,10 +75,12 @@ async def gauntlet(live_dir: Path, deploy: Deploy, incident: Incident, cand: Can
     t0 = time.perf_counter()
     gates = {"V1": False, "V2": False, "V3": False, "V4": False, "V5": False}
     reasons: dict[str, str] = {}
+    details: dict[str, str] = {}
 
     def report() -> GateReport:
         return GateReport(agent=cand.agent, gates=gates, reasons=reasons,
-                          passed=all(gates.values()), ms=int((time.perf_counter() - t0) * 1000))
+                          passed=all(gates.values()), ms=int((time.perf_counter() - t0) * 1000),
+                          details=details)
 
     if cand.error:
         reasons["V1"] = cand.error
@@ -114,7 +116,9 @@ async def gauntlet(live_dir: Path, deploy: Deploy, incident: Incident, cand: Can
             bad = [f"{s.journey}:{s.invariant}" for s in fresh if not s.ok]
             if not fresh:
                 return False, "no replayed samples"
-            return not bad, ", ".join(bad[:4])
+            if bad:
+                return False, ", ".join(bad[:4])
+            return True, f"{len(fresh)} samples replayed clean"
 
         results = await asyncio.gather(
             _pytest(version, "shop_tests/public", tests_hash),
@@ -126,6 +130,9 @@ async def gauntlet(live_dir: Path, deploy: Deploy, incident: Incident, cand: Can
             gates[gate] = ok
             if not ok:
                 reasons[gate] = why
+            elif why:
+                details[gate] = why.strip()[:200]
+        details["V1"] = "edits applied · app started"
         passed = all(gates.values())
         return report()
     finally:

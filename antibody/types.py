@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import types
-from dataclasses import asdict, dataclass, fields, is_dataclass
+from dataclasses import asdict, dataclass, field, fields, is_dataclass
 from pathlib import Path
 from typing import Any, Union, get_args, get_origin, get_type_hints
 
@@ -106,6 +106,7 @@ class GateReport(_Ser):
     reasons: dict[str, str]
     passed: bool
     ms: int
+    details: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass
@@ -119,3 +120,4 @@ class HealResult(_Ser):
     failed_requests: int
     total_requests: int
     escalated: bool
+    memory: list[dict[str, str]] = field(default_factory=list)

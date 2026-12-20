@@ -75,6 +75,9 @@ export function buildReplayTimeline(ev) {
     n: Math.max(candidates.length, 8),
     mutant: mutantOf(deploy),
     sources: ev.sources || {},
+    memory: ev.memory && ev.memory.length
+      ? { count: ev.memory.length, recalled: ev.memory }
+      : { count: 0, recalled: [] },
   })
   events.push({
     t: detectMs,
@@ -113,6 +116,7 @@ export function buildReplayTimeline(ev) {
       gates: r.gates || {},
       passed: !!r.passed,
       reasons: r.reasons || {},
+      details: r.details || {},
     })
   }
 
@@ -170,6 +174,7 @@ export function applyEventsUpTo(events, playheadMs) {
     mutant: null,
     sources: {},
     pr: null,
+    memory: { count: 0, recalled: [] },
   }
   for (const e of events) {
     if (e.t > playheadMs) break
@@ -180,6 +185,7 @@ export function applyEventsUpTo(events, playheadMs) {
       state.featureTitle = e.feature_title
       state.mutant = e.mutant || null
       state.sources = e.sources || {}
+      state.memory = e.memory || { count: 0, recalled: [] }
       state.pr = null
       state.lanes = {}
       state.order = []
@@ -216,6 +222,7 @@ export function applyEventsUpTo(events, playheadMs) {
         gates: e.gates,
         passed: e.passed,
         reasons: e.reasons,
+        details: e.details || {},
         gated: true,
       })
     } else if (e.type === 'verified') {
@@ -245,13 +252,13 @@ export function liveEventToCanonical(ev) {
   const t = ev.ms ?? ev.t_ms ?? 0
   switch (ev.stage) {
     case 'injected':
-      return { t, type: 'injected', feature: ev.feature, feature_title: ev.feature_title, n: ev.n, deploy_id: ev.deploy_id, mutant: ev.mutant || null, sources: ev.sources || {} }
+      return { t, type: 'injected', feature: ev.feature, feature_title: ev.feature_title, n: ev.n, deploy_id: ev.deploy_id, mutant: ev.mutant || null, sources: ev.sources || {}, memory: ev.memory || { count: 0, recalled: [] } }
     case 'detected':
       return { t, type: 'detected', incident: ev.incident, samples: ev.samples || [] }
     case 'candidate':
       return { t, type: 'candidate', agent: ev.agent, tokens: ev.tokens, tok_s: ev.tok_s, edits: ev.edits, error: ev.error, diff: ev.diff || '', edit_list: ev.edit_list || [] }
     case 'gates':
-      return { t, type: 'gates', agent: ev.agent, gates: ev.gates, passed: ev.passed, reasons: ev.reasons || {} }
+      return { t, type: 'gates', agent: ev.agent, gates: ev.gates, passed: ev.passed, reasons: ev.reasons || {}, details: ev.details || {} }
     case 'verified':
       return { t, type: 'verified', agent: ev.agent }
     case 'swapped':

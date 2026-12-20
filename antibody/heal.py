@@ -10,7 +10,7 @@ from pathlib import Path
 from antibody import llm as llm_mod
 from antibody.detect import Detector
 from antibody.edits import EditError, parse_edits
-from antibody.evidence import INCIDENTS_DIR, save as save_evidence
+from antibody.evidence import INCIDENTS_DIR, load as load_evidence, save as save_evidence
 from antibody.inject import build_deploy, list_features, load_feature
 from antibody.proxy import Proxy
 from antibody.runner import AppProcess, StartupError
@@ -28,6 +28,59 @@ RESTOCK_TO = 50
 BROKEN_PORT = 8102
 ESCALATION_PORT = 8115
 DETECT_TIMEOUT = 20.0
+
+
+def recall(incidents_dir: Path, deploy, incident=None, k: int = 3) -> list[dict[str, str]]:
+    """Recall prior verified fixes for the same or similar failure from saved evidence.
+
+    Exact = same file, line and operator; similar = same file+operator or overlapping
+    failing invariants. Hints only: the swarm still sees the current source and failures.
+    """
+    mut = deploy.mutant
+    invariants = {s.invariant for s in incident.samples} if incident is not None else set()
+    exact, similar = [], []
+    for p in sorted(Path(incidents_dir).glob("*.json")):
+        try:
+            res = load_evidence(p)
+        except Exception:  # noqa: BLE001 - unreadable evidence file
+            continue
+        w = res.winner
+        if w is None or not w.edits:
+            continue
+        m = res.deploy.mutant
+        e = w.edits[0]
+        item = {
+            "incident": res.incident.id,
+            "feature": res.deploy.feature,
+            "operator": m.operator,
+            "path": m.path,
+            "line": str(m.line),
+            "agent": w.agent,
+            "old": e.old[:400],
+            "new": e.new[:400],
+        }
+        if m.path == mut.path and m.line == mut.line and m.operator == mut.operator:
+            exact.append({**item, "kind": "exact"})
+        elif m.path == mut.path and m.operator == mut.operator:
+            similar.append({**item, "kind": "similar"})
+        elif invariants and {s.invariant for s in res.incident.samples} & invariants:
+            similar.append({**item, "kind": "similar"})
+    out, seen = [], set()
+    for item in exact + similar:
+        key = (item["path"], item["old"], item["new"])
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(item)
+        if len(out) >= k:
+            break
+    return out
+
+
+def _memory_brief(memories: list[dict[str, str]]) -> dict:
+    keys = ("incident", "feature", "operator", "path", "line", "agent", "kind")
+    return {"count": len(memories),
+            "recalled": [{k: m[k] for k in keys if k in m} for m in memories]}
 
 
 def _edits_diff(edits) -> str:
@@ -190,6 +243,7 @@ class Antibody:
                 feature = rng.choice(list_features(self.base / "deploys"))
                 deploy = await build_deploy(self.base, feature, rng)
             title = load_feature(deploy.feature, self.base / "deploys")[0]
+            memories = recall(self.incidents_dir, deploy)
             # Every deploy is built from base: the previous heal is replaced, never stacked.
             # ponytail: one live app at a time; concurrent tenants would need per-customer versions.
             if self._broken_proc is not None:
@@ -212,6 +266,7 @@ class Antibody:
             m = deploy.mutant
             self._emit("injected", feature=deploy.feature, feature_title=title,
                        deploy_id=deploy.id, ms=inject_ms, n=self.n,
+                       memory=_memory_brief(memories),
                        mutant={"path": m.path, "line": m.line, "operator": m.operator,
                                "before": m.edit.old, "after": m.edit.new, "planted": m.planted},
                        sources={k: v for k, v in source.items() if v.strip()})
@@ -239,12 +294,14 @@ class Antibody:
                                  "detail": s.detail, "response": (s.response or "")[:300]}
                                 for s in incident.samples[:8]])
 
+            memories = recall(self.incidents_dir, deploy, incident)
             candidates: list[Candidate] = []
             reports: list[GateReport] = []
             times = {"first": None, "last": None}
 
             async def wrapped():
-                async for c in run_swarm(incident, source, self.model, self.n, llm=self.llm):
+                async for c in run_swarm(incident, source, self.model, self.n, llm=self.llm,
+                                         memories=memories):
                     now = time.time()
                     times["last"] = now
                     if c.error is None and c.edits and times["first"] is None:
@@ -264,6 +321,7 @@ class Antibody:
             for rep in reports:
                 self._emit("gates", agent=rep.agent, gates=rep.gates, passed=rep.passed,
                            reasons={k: str(v)[:240] for k, v in rep.reasons.items()},
+                           details=rep.details,
                            ms=int((time.time() - t0) * 1000))
             t_verified = time.time()
             escalated = False
@@ -272,7 +330,7 @@ class Antibody:
                 key = os.environ.get("ANTHROPIC_API_KEY")
                 if key:
                     escalated = True
-                    system, user = build_prompt(incident, source, STRATEGIES[0])
+                    system, user = build_prompt(incident, source, STRATEGIES[0], memories)
                     started = time.time()
                     try:
                         text, tokens, _ = await self.llm.complete(
@@ -337,7 +395,7 @@ class Antibody:
             result = HealResult(
                 incident=incident, deploy=deploy, winner=winner, candidates=candidates,
                 reports=reports, timings=timings, failed_requests=failed,
-                total_requests=total, escalated=escalated,
+                total_requests=total, escalated=escalated, memory=memories,
             )
             save_evidence(result, self.incidents_dir)
             if self.pr is not None:

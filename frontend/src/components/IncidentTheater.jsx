@@ -27,8 +27,13 @@ function uniqueSamples(samples = []) {
   return out.slice(0, 4)
 }
 
+function featureName(slug) {
+  const map = { gift_cards: 'Gift cards', wishlist: 'Wishlist', reviews: 'Product reviews' }
+  return map[slug] || slug || ''
+}
+
 function LaneCard({ lane, winner, decided }) {
-  const { agent, arrived, tokens, tok_s, edits, error, diff, gates, gated, passed, reasons } = lane
+  const { agent, arrived, tokens, tok_s, edits, error, diff, gates, gated, passed, reasons, details } = lane
   const isWinner = winner === agent
   // Saved runs from before the verifier-port fix: the patch was never run, so it did not fail.
   const untested = gated && !passed && reasons?.V1 === 'port_in_use'
@@ -47,10 +52,15 @@ function LaneCard({ lane, winner, decided }) {
   }
   const failedGate = gated && !passed && !untested ? ['V1', 'V2', 'V3', 'V4', 'V5'].find((g) => !gates?.[g]) : null
   const why = failedGate ? String(reasons?.[failedGate] || '').split('\n')[0].slice(0, 90) : ''
+  const tip = [
+    ...Object.entries(details || {}).map(([k, v]) => `${k}: ${v}`),
+    ...Object.entries(reasons || {}).map(([k, v]) => `${k}: ${String(v).split('\n')[0].slice(0, 140)}`),
+  ].join('\n')
 
   return (
     <motion.div
       layout
+      title={tip || undefined}
       initial={{ opacity: 0, y: 14, scale: 0.97 }}
       animate={{ opacity: lost ? 0.5 : 1, y: 0, scale: 1 }}
       transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
@@ -165,6 +175,7 @@ function Outcome({ state, meta, onPostmortem }) {
   const winnerDiff =
     swapped?.winner_diff || meta.winner_diff || editsToDiff(swapped?.winner_edits || meta.winner?.edits || [])
   const detectToSwap = swapped && detected ? Math.max(0, swapped.t - detected.t) : null
+  const proof = (winner && state.lanes?.[winner]?.details) || {}
 
   return (
     <motion.div
@@ -186,6 +197,22 @@ function Outcome({ state, meta, onPostmortem }) {
         </div>
         {meta.models?.length ? <Pill>{meta.models.join(' · ')}</Pill> : null}
       </div>
+
+      {healed && Object.keys(proof).length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {['V1', 'V2', 'V3', 'V4', 'V5'].map((g) =>
+            proof[g] ? (
+              <span
+                key={g}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-good/30 bg-ground/60 px-2.5 py-1 text-[11px]"
+              >
+                <span className="font-bold text-good">{g}</span>
+                <span className="text-mute">{proof[g]}</span>
+              </span>
+            ) : null,
+          )}
+        </div>
+      )}
 
       {healed && winnerDiff && (
         <div className="mt-4 rounded-xl bg-ground/80 p-3">
@@ -331,6 +358,51 @@ export default function IncidentTheater({ state, meta = {}, aside = null, idle =
               </motion.div>
             )}
           </AnimatePresence>
+
+          {(() => {
+            const memory = state.memory?.count ? state.memory : meta.memory
+            if (!memory || !memory.count) return null
+            return (
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="rounded-2xl border border-teal/40 bg-teal/5 p-4"
+              >
+                <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+                  <span className="text-sm font-bold text-teal">
+                    Immune memory{' '}
+                    <span className="font-normal text-teal/80">
+                      · {memory.count} prior verified fix{memory.count === 1 ? '' : 'es'} recalled
+                    </span>
+                  </span>
+                  <span className="text-[12px] text-mute">
+                    hints only — the swarm still verifies against the current failures and source
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {memory.recalled.map((m, i) => (
+                    <span
+                      key={i}
+                      className="inline-flex items-center gap-2 rounded-lg border border-line bg-ground/60 px-2.5 py-1.5 text-[11px]"
+                    >
+                      <span
+                        className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+                          m.kind === 'exact' ? 'bg-teal/20 text-teal' : 'bg-warn/15 text-warn'
+                        }`}
+                      >
+                        {m.kind}
+                      </span>
+                      <span className="text-ink">{featureName(m.feature)}</span>
+                      <span className="text-mute">
+                        · {m.operator} · {m.path}:{m.line}
+                      </span>
+                      <span className="text-mute/70">→ {m.agent}</span>
+                    </span>
+                  ))}
+                </div>
+              </motion.div>
+            )
+          })()}
 
           <div className={`grid gap-4 ${wide ? 'lg:grid-cols-12' : ''}`}>
             <div className={wide ? 'lg:col-span-7' : ''}>

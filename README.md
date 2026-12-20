@@ -37,6 +37,13 @@ mutation or type your own change, and Antibody ships it in front of live traffic
   real GitHub repo and every heal opens a pull request with the winning patch and a postmortem
   written from the evidence (timeline, what users saw, root cause, the five gates). An unhealed
   incident opens an issue instead.
+- **Immune memory.** Every verified fix is remembered. When a similar failure appears again —
+  same file, operator or failing invariant — the swarm is handed the prior winning patch as a
+  hint (never the current diff or tests), and the theater shows which prior fixes were
+  recalled and how closely they matched.
+- **Proof on the card.** The winning outcome lists what each gate actually ran —
+  `V2 6 passed in 0.24s`, `V3 5 samples replayed clean`, `V5 6 passed in 0.22s` — so the
+  held-out check the agents never saw is visible, not just a green square.
 - **2 AM, without and with Antibody.** A scroll-driven split screen on the landing page: an
   illustrative night of manual debugging (labelled as such) next to a measured saved incident.
 
@@ -57,7 +64,7 @@ each on the same deploys (`runs/report/bench.md`):
   rolled back to the previous live version).
 - Earlier live run of 5 breaks with the real model: 5/5 healed, median detect→swap 3,193 ms
   (`runs/incidents/`).
-- All 67 saved incidents in `runs/incidents/` replay offline with matching gate results
+- All 69 saved incidents in `runs/incidents/` replay offline with matching gate results
   (`python -m antibody replay runs/incidents/`).
 - The fast model's advantage shows up on long outputs: in the spike it served 212 tok/s vs
   146 tok/s single-call (8 concurrent: 682 vs 748 aggregate tok/s, zero 429s, `runs/spike.md`).

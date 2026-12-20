@@ -76,6 +76,9 @@ export default function ReplayTheater({
     winner: evidence.winner,
     incidentId: evidence.incident?.id,
     pr: evidence.pr ? { status: 'opened', ...evidence.pr } : null,
+    memory: evidence.memory?.length
+      ? { count: evidence.memory.length, recalled: evidence.memory }
+      : null,
   }
   const cap = caption ? caption(state, playhead, timeline) : null
   const pct = Math.min(100, (playhead / dur) * 100)

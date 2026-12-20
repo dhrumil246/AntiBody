@@ -35,10 +35,22 @@ def _system_prompt() -> str:
     return PROMPT_PATH.read_text(encoding="utf-8")
 
 
-def build_prompt(incident: Incident, source: dict[str, str], strategy: str) -> tuple[str, str]:
+def build_prompt(incident: Incident, source: dict[str, str], strategy: str,
+                 memories: list[dict[str, str]] | None = None) -> tuple[str, str]:
     """Build (system, user). source holds only the live version's shop/*.py files."""
     system = _system_prompt()
     parts = [f"Strategy hint: {strategy}. {STRATEGY_HINTS.get(strategy, '')}"]
+    if memories:
+        parts.append("\n## Immune memory — prior verified fixes for similar failures")
+        parts.append("Hints from earlier incidents only. The current bug may differ: verify "
+                     "against the failing checks and the current source before reusing anything.")
+        for m in memories:
+            parts.append(
+                f"- {m.get('path')}:{m.get('line')} · {m.get('operator')} · "
+                f"from {m.get('feature')} ({m.get('kind')}, incident {m.get('incident')})\n"
+                f"  old: {str(m.get('old', ''))[:200]!r}\n"
+                f"  new: {str(m.get('new', ''))[:200]!r}"
+            )
     parts.append("\n## Failing live-traffic checks")
     for i, s in enumerate(incident.samples, 1):
         parts.append(
@@ -57,9 +69,9 @@ def build_prompt(incident: Incident, source: dict[str, str], strategy: str) -> t
 
 
 async def _run_agent(idx: int, strategy: str, incident: Incident, source: dict[str, str],
-                     model: str, llm) -> Candidate:
+                     model: str, llm, memories: list[dict[str, str]] | None = None) -> Candidate:
     name = f"agent-{idx + 1}"
-    system, user = build_prompt(incident, source, strategy)
+    system, user = build_prompt(incident, source, strategy, memories)
     started = time.time()
     tokens = 0
     try:
@@ -77,9 +89,10 @@ async def _run_agent(idx: int, strategy: str, incident: Incident, source: dict[s
 
 
 async def run_swarm(incident: Incident, source: dict[str, str], model: str, n: int,
-                    llm=llm_mod) -> AsyncIterator[Candidate]:
+                    llm=llm_mod, memories: list[dict[str, str]] | None = None) -> AsyncIterator[Candidate]:
     tasks = [
-        asyncio.create_task(_run_agent(i, STRATEGIES[i % len(STRATEGIES)], incident, source, model, llm))
+        asyncio.create_task(_run_agent(i, STRATEGIES[i % len(STRATEGIES)], incident, source,
+                                       model, llm, memories))
         for i in range(n)
     ]
     try:

@@ -12,7 +12,7 @@ export async function fetchIncident(id) {
   return r.json()
 }
 
-export async function fetchIncidentWithRetry(id, tries = 12) {
+export async function fetchIncidentWithRetry(id, tries = 24) {
   for (let i = 0; i < tries; i++) {
     try {
       return await fetchIncident(id)

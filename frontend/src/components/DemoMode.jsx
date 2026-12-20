@@ -22,7 +22,11 @@ function demoCaption(st, _playhead, tl) {
     case 'idle':
       return `0 / A real bug is about to go live on ${tl?.title || 'a feature deploy'}.`
     case 'injected':
-      return `1 / A real bug goes live on ${st.featureTitle || st.feature}.`
+      return `1 / A real bug goes live on ${st.featureTitle || st.feature}${
+        st.memory?.count
+          ? ` — immune memory recalls ${st.memory.count} prior verified fix${st.memory.count === 1 ? '' : 'es'}`
+          : ''
+      }.`
     case 'detected':
       return `2 / Live traffic fails — detected in ${fmtMs((st.detected?.t ?? 0) - (st.injected?.t ?? 0))}.`
     case 'swarm':
@@ -124,19 +128,39 @@ export default function DemoMode({ onExit }) {
 
   useEffect(() => {
     let cancel = false
-    fetchIncidents()
-      .then((list) => {
-        const id = pickIncident(list)
-        if (!id) throw new Error('no saved incidents')
-        setIncident(list.find((i) => i.id === id))
-        return fetchIncident(id)
-      })
-      .then((d) => {
-        if (!cancel) setEvidence(d)
-      })
-      .catch((e) => {
+    ;(async () => {
+      try {
+        const list = await fetchIncidents()
+        if (!list.length) throw new Error('no saved incidents')
+        // prefer the newest healed incident that carries immune memory + gate details
+        const newest = list
+          .filter((i) => i.healed && i.failed_requests > 0)
+          .sort((a, b) => (b.detected_at ?? 0) - (a.detected_at ?? 0))
+          .slice(0, 5)
+        let chosen = null
+        for (const item of newest) {
+          try {
+            const d = await fetchIncident(item.id)
+            if (d.memory && d.memory.length && d.sources && Object.keys(d.sources).length) {
+              chosen = { item, detail: d }
+              break
+            }
+          } catch {
+            /* skip */
+          }
+        }
+        if (!chosen) {
+          const id = pickIncident(list)
+          chosen = { item: list.find((i) => i.id === id), detail: await fetchIncident(id) }
+        }
+        if (!cancel) {
+          setIncident(chosen.item)
+          setEvidence(chosen.detail)
+        }
+      } catch (e) {
         if (!cancel) setError(String(e))
-      })
+      }
+    })()
     return () => {
       cancel = true
     }

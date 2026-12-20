@@ -59,6 +59,8 @@ TEST_S = number("ANTIBODY_TEST_SECONDS", 300)
 INSTALL_S = number("ANTIBODY_INSTALL_SECONDS", 600)
 RECENT_COMMITS = number("ANTIBODY_RECENT_COMMITS", 5)
 MAX_COMMITS = number("ANTIBODY_MAX_COMMITS", 100)
+# How often watched workspaces look for new pushes. Every check of a push uses AI credits.
+WATCH_MINUTES = number("ANTIBODY_WATCH_MINUTES", 10)
 CHECKS_KEPT = number("ANTIBODY_CHECKS_KEPT", 30)
 PYTHON_IMAGE = text("ANTIBODY_PYTHON_IMAGE", "python:3.12-slim")
 NODE_IMAGE = text("ANTIBODY_NODE_IMAGE", "node:22-slim")

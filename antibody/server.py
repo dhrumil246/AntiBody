@@ -78,7 +78,14 @@ def create_app(antibody, incidents_dir: Path | None = None, base: Path | None = 
     spaces = Workspaces(
         antibody.model, antibody.n, antibody.llm, example=os.environ.get("ANTIBODY_PR_REPO", ""),
         sandbox=Sandbox() if isolate else None)
+    spaces.hosted = auth is not None
+    spaces.link = auth.public_url if auth else f"http://localhost:{settings.PORT}"
     app.include_router(build_router(spaces, auth))
+
+    async def watch() -> None:
+        app.state.watching = asyncio.create_task(spaces.watch_forever())
+
+    app.router.on_startup.append(watch)
     if auth is not None:
         app.include_router(build_auth_router(auth))
 
@@ -192,6 +199,7 @@ def create_app(antibody, incidents_dir: Path | None = None, base: Path | None = 
             "gates_at_once": settings.GATES_AT_ONCE,
             "journeys": len(JOURNEYS),
             "recent_commits": settings.RECENT_COMMITS,
+            "watch_minutes": settings.WATCH_MINUTES,
             "max_commits": settings.MAX_COMMITS,
             "rps": settings.TRAFFIC_RPS,
             "shop_port": settings.SHOP_PORT,

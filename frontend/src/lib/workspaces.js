@@ -37,6 +37,25 @@ export function checkSummary(r) {
   return { title, tone, tests }
 }
 
+// One point per past check, oldest first, for the health chart.
+export function healthPoints(checks) {
+  return [...checks].reverse().map((c) => {
+    const n = (status) => c.findings.filter((f) => f.status === status).length
+    return {
+      id: c.id,
+      when: c.checked_at,
+      proven: n('proven'),
+      tested: n('tested'),
+      suggested: n('suggested'),
+      failing: c.tests?.failing?.length ?? null,
+      passed: c.tests?.passed ?? null,
+    }
+  })
+}
+
+// Tested fixes that can still go into one pull request together.
+export const openFixes = (r) => r.findings.filter((f) => f.id && f.edits && !f.pr && !f.earlier && ['proven', 'tested'].includes(f.status))
+
 // Why a fix can't become a pull request, or '' when it can. Older results have no id.
 export function pullBlocked(ws, f) {
   if (!f.id || !f.edits) return 'Check again to be able to open a pull request'

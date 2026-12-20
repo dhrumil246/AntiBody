@@ -103,6 +103,9 @@ def guess_packages(sources: list[str]) -> list[str]:
 # ---- agents
 
 
+# Short names of FOCUS, in the same order, for the live view of a check
+FOCUS_NAMES = ["meaning", "boundaries", "missing values", "arithmetic", "error handling", "callers",
+               "user input", "shared state"]
 TEST_FOCUS = "The project's own tests fail. Find the bug in the code that makes them fail."
 
 
@@ -412,6 +415,34 @@ def pull_request_text(finding: dict) -> tuple[str, str]:
     return f"Fix: {title}", "\n\n".join(p for p in parts if p)
 
 
+def pull_request_text_for_all(findings: list[dict]) -> tuple[str, str]:
+    parts = [f"This pull request carries {len(findings)} fixes. Antibody tested each one, and the "
+             "project's tests ran with them applied."]
+    for f in findings:
+        title, body = pull_request_text(f)
+        parts.append(f"## {title}\n\n" + body.rsplit("\n\nFound by Antibody", 1)[0])
+    parts.append("Found by Antibody. Please review it before merging.")
+    return f"Fix {len(findings)} bugs found by Antibody", "\n\n".join(parts)
+
+
+def commit_comment(result: dict, link: str = "") -> str:
+    """What Antibody posts under a commit it checked by itself."""
+    found = [f for f in result["findings"] if not f.get("earlier")]
+    if not found:
+        text = "**Antibody checked this push and found no bugs.**"
+    else:
+        lines = [f"**Antibody checked this push and found {len(found)} possible "
+                 f"bug{'s' * (len(found) > 1)}.**", ""]
+        for f in found:
+            word = {"proven": "fix proven", "tested": "fix tested"}.get(f["status"], "suggestion")
+            lines.append(f"- {' '.join(_quiet(f['title']).split())} (`{f['path']}`, line "
+                         f"{f['line']}, {word})")
+        text = "\n".join(lines)
+    if link:
+        text += f"\n\n[See the fixes and open pull requests]({link})"
+    return text
+
+
 class Workspaces:
     """One account's workspaces. for_account() gives others the same settings and limits."""
 
@@ -422,6 +453,8 @@ class Workspaces:
         self.github = github or GitHub()
         self.sandbox = sandbox
         self.folder = ""  # set for a hosted account
+        self.hosted = False  # visitors sign in with GitHub
+        self.link = ""  # this Antibody's address, for links posted on GitHub
         self.jobs: dict[str, dict] = {}  # workspace id -> progress of the running check
         self.started: list[float] = []  # when this account started its recent checks
         self.opening: set[tuple[str, str]] = set()  # pull requests being created
@@ -544,6 +577,56 @@ class Workspaces:
                            "result": None, "error": None})
         return await self.get(ws_id)
 
+    async def configure(self, ws_id: str, watch: bool | None = None,
+                        comment: bool | None = None) -> dict:
+        """watch: check new pushes by itself. comment: post what it found under the commit."""
+        ws = await self.get(ws_id)
+        if watch is not None:
+            ws["watch"] = watch
+        if comment is not None:
+            ws["comment"] = comment
+        self._save(await self._dir(ws_id), ws)
+        return await self.get(ws_id)
+
+    def accounts(self) -> list["Workspaces"]:
+        """Everyone whose workspaces can be watched now: this PC, or the signed-in visitors."""
+        return list(self._accounts.values()) if self.hosted else [self]
+
+    async def look_for_pushes(self) -> list[str]:
+        """Start a check of new work for every watched workspace that has new commits."""
+        started = []
+        for mine in self.accounts():
+            try:
+                spaces = await mine.all()
+            except WorkspaceError:
+                continue  # signed out, or GitHub is not answering
+            for ws in spaces:
+                if not ws.get("watch") or ws["job"]:
+                    continue
+                try:
+                    out = await mine.github.git("ls-remote", mine.remote(ws["repo"]),
+                                                f"refs/heads/{ws['branch']}", timeout=60.0)
+                    head = out.split()[0] if out.split() else ""
+                    if head and head != (ws["result"] or {}).get("head"):
+                        await mine.start(ws["id"], auto=True)
+                        started.append(ws["id"])
+                except WorkspaceError:
+                    continue
+        return started
+
+    async def watch_forever(self) -> None:
+        while True:
+            await asyncio.sleep(settings.WATCH_MINUTES * 60)
+            try:
+                await self.look_for_pushes()
+            except Exception:  # noqa: BLE001 - one bad round must not end the watching
+                pass
+
+    async def post_comment(self, ws: dict, result: dict) -> str:
+        r = await self.github.api(f"repos/{ws['repo']}/commits/{result['head']}/comments", "POST",
+                                  {"body": commit_comment(result, self.link)})
+        return r.get("html_url", "")
+
     async def remove(self, ws_id: str) -> None:
         if ws_id in self.jobs:
             raise WorkspaceError("Wait for the check to finish first")
@@ -589,20 +672,29 @@ class Workspaces:
             old.unlink()
 
     # pull requests
-    async def open_pull_request(self, ws_id: str, finding_id: str) -> dict:
-        """Push the fix to a new branch and open a pull request. Only ever called by a click."""
+    async def open_pull_request(self, ws_id: str, finding_id: str | None = None) -> dict:
+        """Push fixes to a new branch and open a pull request. Only ever called by a click.
+
+        Without finding_id: one pull request with every tested fix that has none yet."""
         ws = await self.get(ws_id)
         if ws["job"]:
             raise WorkspaceError("Wait for the check to finish first")
         result = ws["result"] or {}
-        finding = next((f for f in result.get("findings", [])
-                        if f.get("id") == finding_id and f.get("edits")), None)
-        if finding is None:
-            raise WorkspaceError("This fix is no longer part of the last check")
-        if finding.get("pr"):
-            return ws
-        if (ws_id, finding_id) in self.opening:
-            raise WorkspaceError("This pull request is already being created")
+        usable = [f for f in result.get("findings", []) if f.get("id") and f.get("edits")]
+        if finding_id:
+            chosen = [f for f in usable if f["id"] == finding_id]
+            if not chosen:
+                raise WorkspaceError("This fix is no longer part of the last check")
+            if chosen[0].get("pr"):
+                return ws
+        else:
+            chosen = [f for f in usable if not f.get("pr") and not f.get("earlier")
+                      and f["status"] in ("proven", "tested")]
+            if len(chosen) < 2:
+                raise WorkspaceError("There are not two tested fixes without a pull request")
+        finding_id = finding_id or "all"
+        if (ws_id, finding_id) in self.opening or any(o[0] == ws_id for o in self.opening):
+            raise WorkspaceError("A pull request is already being created")
         self.opening.add((ws_id, finding_id))
         d = await self._dir(ws_id)
         repo, tree = d / "repo", d / f"pr-{uuid.uuid4().hex[:8]}"
@@ -613,12 +705,23 @@ class Workspaces:
             tip = await self._pull(ws, repo)
             if tip != result["head"]:
                 raise WorkspaceError("There are newer commits than this check. Check new work first")
-            slug = re.sub(r"[^a-z0-9]+", "-", finding["title"].lower()).strip("-")[:40].strip("-")
-            branch = f"antibody/{slug or 'fix'}-{finding_id}"
-            title, body = pull_request_text(finding)
+            if len(chosen) == 1:
+                slug = re.sub(r"[^a-z0-9]+", "-", chosen[0]["title"].lower()).strip("-")[:40].strip("-")
+                branch = f"antibody/{slug or 'fix'}-{finding_id}"
+                title, body = pull_request_text(chosen[0])
+            else:
+                branch = f"antibody/fix-{len(chosen)}-bugs-{uuid.uuid4().hex[:8]}"
+                title, body = pull_request_text_for_all(chosen)
             user = await self._author()
             await self.github.git("worktree", "add", "-q", "--detach", str(tree.resolve()), tip, cwd=repo)
-            await asyncio.to_thread(apply_exact, tree, [Edit(**e) for e in finding["edits"]])
+            for f in chosen:
+                try:
+                    await asyncio.to_thread(apply_exact, tree, [Edit(**e) for e in f["edits"]])
+                except WorkspaceError:
+                    if len(chosen) == 1:
+                        raise
+                    raise WorkspaceError("Two of these fixes change the same lines. Open them one at "
+                                         "a time instead") from None
             await self.github.git(
                 "-c", f"user.name={user['login']}",
                 "-c", f"user.email={user['id']}+{user['login']}@users.noreply.github.com",
@@ -635,7 +738,8 @@ class Workspaces:
                 except WorkspaceError:
                     pass
                 raise
-            finding["pr"] = pr
+            for f in chosen:
+                f["pr"] = pr
             self._save(d, ws)
             if (d / "checks" / f"{result.get('id')}.json").exists():
                 self._remember(d, result)
@@ -651,7 +755,7 @@ class Workspaces:
 
     # checking
     async def start(self, ws_id: str, again: bool = False, commits: int | None = None,
-                    whole: bool = False) -> None:
+                    whole: bool = False, auto: bool = False) -> None:
         """commits: read only what the last few commits changed. whole: read the entire repo."""
         ws = await self.get(ws_id)
         if ws_id in self.jobs:
@@ -663,13 +767,13 @@ class Workspaces:
             if len(self.started) >= HOSTED_CHECKS_PER_DAY:
                 raise WorkspaceError(f"You can run {HOSTED_CHECKS_PER_DAY} checks a day")
             self.started.append(time.time())
-        self.jobs[ws_id] = {"steps": {}, "started": time.time()}
-        task = asyncio.create_task(self._job(ws_id, ws, again, commits, whole))
+        self.jobs[ws_id] = {"steps": {}, "started": time.time(), "auto": auto}
+        task = asyncio.create_task(self._job(ws_id, ws, again, commits, whole, auto))
         self.tasks.add(task)
         task.add_done_callback(self.tasks.discard)
 
     async def _job(self, ws_id: str, ws: dict, again: bool, commits: int | None,
-                   whole: bool) -> None:
+                   whole: bool, auto: bool = False) -> None:
         d = await self._dir(ws_id)
         try:
             if self.slots.locked():
@@ -683,6 +787,11 @@ class Workspaces:
             ws["result"], ws["error"] = result, None
             if result["complete"] and not result.get("partial"):
                 ws["last_checked"] = result["head"]
+            if auto and ws.get("comment") and result["agents"]:
+                try:
+                    result["comment"] = await self.post_comment(ws, result)
+                except WorkspaceError as e:
+                    result["comment_error"] = str(e)
         except WorkspaceError as e:
             ws["error"] = str(e)
         except Exception as e:  # noqa: BLE001 - never leave the page waiting
@@ -1063,6 +1172,19 @@ class Workspaces:
         # Every part is read more than once, each time looking for other kinds of mistakes.
         passes = max(min(2, self.n), -(-self.n // len(batches)))
         asked = passes * len(batches)
+        race: dict[str, list] = {"agents": [], "fixes": []}
+        self._live(ws, race=race)
+
+        def racer(files: dict, focus: str) -> dict:
+            names = [PurePosixPath(p).name for p in files]
+            slot = {"n": len(race["agents"]) + 1, "files": names[:3], "more": max(0, len(names) - 3),
+                    "focus": focus, "state": "reading", "found": 0, "seconds": None,
+                    "started": time.time()}
+            race["agents"].append(slot)
+            return slot
+
+        def raced(slot: dict, state: str, found: int = 0) -> None:
+            slot.update(state=state, found=found, seconds=round(time.time() - slot["started"], 1))
 
         async def ask(user: str, agent: int) -> list[dict]:
             for left in reversed(range(AGENT_TRIES)):
@@ -1081,11 +1203,15 @@ class Workspaces:
             part, turn = i % len(batches), i // len(batches)
             user = build_prompt(batches[part], contexts[part], diff, None,
                                 " ".join(FOCUS[turn % len(FOCUS)::passes]), hints)
+            slot = racer(batches[part], ", ".join(FOCUS_NAMES[turn % len(FOCUS)::passes]))
             try:
-                findings.extend(await ask(user, i))
+                found = await ask(user, i)
+                findings.extend(found)
+                raced(slot, "done", len(found))
             except Exception as e:  # noqa: BLE001
                 kind = "" if isinstance(e, ValueError) else f"{type(e).__name__}: "
                 errors.append(f"{kind}{str(e)[:200]}")
+                raced(slot, "failed")
             finished += 1
             self._step(ws, "agents", f"{finished} of {asked} agents finished")
 
@@ -1128,7 +1254,14 @@ class Workspaces:
                 part = parts[i % len(parts)]
                 user = build_prompt(batches[part], {**contexts[part], **shown}, diff,
                                     result["tests"], TEST_FOCUS, hints)
-                for f in await ask(user, asked + i):
+                slot = racer(batches[part], "failing tests")
+                try:
+                    found = await ask(user, asked + i)
+                except Exception:
+                    raced(slot, "failed")
+                    raise
+                raced(slot, "done", len(found))
+                for f in found:
                     extra.append(await repair(f))
 
             _, late = await asyncio.wait([asyncio.create_task(one(i)) for i in range(4)],
@@ -1217,6 +1350,20 @@ class Workspaces:
                    "reason": "its change does not match the code"}
                   for f in findings if id(f) not in placed]
         why_out: dict[int, str] = {}
+        race["fixes"] = [{"title": g[0]["title"], "path": g[0]["path"], "line": g[0]["line"],
+                          "state": "waiting", "note": ""} for g in groups]
+
+        def show_fixes(testing: set = frozenset(), final: list | None = None) -> None:
+            for n, fx in enumerate(race["fixes"]):
+                if final is not None:
+                    fx.update(state=final[n]["status"] if final[n] else "thrown",
+                              note="" if final[n] else why_out.get(n, "no fix held up"))
+                elif n in best and best[n]["status"] in ("proven", "tested"):
+                    fx.update(state=best[n]["status"], note="")
+                elif n in testing:
+                    fx.update(state="testing", note="")
+                elif n not in open_groups and n not in best:
+                    fx.update(state="thrown", note=why_out.get(n, "no fix held up"))
         self._step(ws, "verify", f"testing {len(groups)} possible fixes together")
         self._live(ws, suspects=[{k: g[0][k] for k in ("title", "path", "line")}
                                  for g in groups])
@@ -1319,10 +1466,12 @@ class Workspaces:
         # For each bug: the first fix a test backs, else the first that does no harm.
         open_groups = {n: g for n, g in enumerate(tries) if g}
         best: dict[int, dict] = {}
+        show_fixes()
         for turn in range(MAX_TRIES):
             fixes = [{**g[turn], "group": n} for n, g in open_groups.items() if len(g) > turn]
             if not fixes:
                 break
+            show_fixes({f["group"] for f in fixes})
             for res in await try_round(fixes):
                 n = res.pop("group")
                 if res["status"] == "rejected":
@@ -1332,6 +1481,10 @@ class Workspaces:
                     open_groups.pop(n)
                 elif res["status"] == "suggested":
                     best.setdefault(n, res)
+            for n, g in list(open_groups.items()):
+                if len(g) <= turn + 1:
+                    open_groups.pop(n)  # no fix left to try
+            show_fixes()
         settled = [None if n not in best else {
             "id": uuid.uuid4().hex[:8], "edits": [e.to_dict() for e in best[n]["edits"]],
             **{k: best[n][k] for k in ("title", "why", "severity", "path", "line", "diff",
@@ -1362,6 +1515,7 @@ class Workspaces:
         if settings.DOUBLE_CHECK:
             self._step(ws, "verify", "a second agent reads each bug")
             await asyncio.gather(*(second_opinion(n, f) for n, f in enumerate(settled) if f))
+        show_fixes(final=settled)
         kept = [s for s in settled if s]
         result["rejected"] += len(settled) - len(kept)
         thrown += [{"title": g[0]["title"], "path": g[0]["path"], "line": g[0]["line"],

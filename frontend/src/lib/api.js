@@ -86,6 +86,7 @@ export const fetchWorkspace = (id) => workspaceCall(`/${encodeURIComponent(id)}`
 export const addWorkspace = (repo, trusted) => workspaceCall('', 'POST', { repo, trusted })
 export const checkWorkspace = (id, options) => workspaceCall(`/${encodeURIComponent(id)}/check`, 'POST', options)
 export const openPull = (id, finding) => workspaceCall(`/${encodeURIComponent(id)}/pull`, 'POST', { finding })
+export const configureWorkspace = (id, options) => workspaceCall(`/${encodeURIComponent(id)}`, 'PATCH', options)
 export const fetchHistory = (id) => workspaceCall(`/${encodeURIComponent(id)}/history`)
 export const fetchPastCheck = (id, check) => workspaceCall(`/${encodeURIComponent(id)}/history/${encodeURIComponent(check)}`)
 export const signOut = () => fetch('/auth/logout', { method: 'POST' })

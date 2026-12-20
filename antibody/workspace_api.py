@@ -27,7 +27,12 @@ class CheckBody(BaseModel):
 
 
 class PullBody(BaseModel):
-    finding: str
+    finding: str | None = None  # None: one pull request with every tested fix
+
+
+class ConfigureBody(BaseModel):
+    watch: bool | None = None
+    comment: bool | None = None
 
 
 def _local_only(request: Request) -> None:
@@ -93,6 +98,10 @@ def build_router(spaces: Workspaces, auth: Auth | None = None) -> APIRouter:
     @router.post("/{ws_id}/pull", status_code=201)
     async def pull(ws_id: str, body: PullBody, mine: Workspaces = Mine):
         return await call(mine.open_pull_request(ws_id, body.finding), 409)
+
+    @router.patch("/{ws_id}")
+    async def configure(ws_id: str, body: ConfigureBody, mine: Workspaces = Mine):
+        return await call(mine.configure(ws_id, body.watch, body.comment), 404)
 
     @router.delete("/{ws_id}", status_code=204)
     async def remove(ws_id: str, mine: Workspaces = Mine):

@@ -1,0 +1,144 @@
+{
+  "incident": {
+    "id": "inc-1797783007070-c69343",
+    "deploy_id": "gift_cards-9a5acf12",
+    "detected_at": 1797783007.0709167,
+    "samples": [
+      {
+        "journey": "gift_card",
+        "method": "POST",
+        "path": "/cart/3/gift-card",
+        "body": {
+          "code": "NOPE"
+        },
+        "status": 200,
+        "response": "{\"detail\":\"unknown gift card\"}",
+        "invariant": "status",
+        "ok": false,
+        "detail": "unknown code must 404",
+        "seed": 1455939535
+      }
+    ],
+    "log_tail": ""
+  },
+  "deploy": {
+    "id": "gift_cards-9a5acf12",
+    "feature": "gift_cards",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "    # @anchor:cart_total\n    tax_cents = pricing.tax(sub - disc)\n    tot = pricing.total(sub, disc, tax_cents)\n",
+        "new": "    # @anchor:cart_total\n    gift_cents = min(_GIFT_APPLIED.get(cart_id, 0), sub - disc)\n    tax_cents = pricing.tax(sub - disc - gift_cents)\n    tot = max(0, pricing.total(sub, disc, tax_cents) - gift_cents)\n"
+      },
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_GIFT_APPLIED: dict[int, int] = {}\nGIFT_CODES = {\"GIFT10\": 1000, \"GIFT50\": 5000}\n\n\n@app.post(\"/cart/{cart_id}/gift-card\")\ndef apply_gift_card(cart_id: int, body: dict):\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)\n    code = body.get(\"code\")\n    if code not in GIFT_CODES:\n        conn.close()\n        raise HTTPException(status_code=404, detail=\"unknown gift card\")\n    _GIFT_APPLIED[cart_id] = GIFT_CODES[code]\n    view = cart_view(conn, cart_id)\n    conn.close()\n    return view\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/app.py",
+      "line": 204,
+      "operator": "status_code",
+      "before": "        raise HTTPException(status_code=404, detail=\"unknown gift card\")\n",
+      "after": "        raise HTTPException(status_code=200, detail=\"unknown gift card\")\n",
+      "edit": {
+        "path": "shop/app.py",
+        "old": "        raise HTTPException(status_code=404, detail=\"unknown gift card\")\n",
+        "new": "        raise HTTPException(status_code=200, detail=\"unknown gift card\")\n"
+      },
+      "planted": false
+    },
+    "version_dir": "runs\\tmp\\versions\\inject-gift_cards-9a5acf12-1"
+  },
+  "winner": {
+    "agent": "agent-2",
+    "model": "nexus",
+    "edits": [
+      {
+        "path": "shop/app.py",
+        "old": "        raise HTTPException(status_code=200, detail=\"unknown gift card\")",
+        "new": "        raise HTTPException(status_code=404, detail=\"unknown gift card\")"
+      }
+    ],
+    "started": 1797783008.2129438,
+    "finished": 1797783009.7294328,
+    "tokens": 58,
+    "error": null
+  },
+  "candidates": [
+    {
+      "agent": "agent-6",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "raise HTTPException(status_code=200, detail=\"unknown gift card\")",
+          "new": "raise HTTPException(status_code=404, detail=\"unknown gift card\")"
+        }
+      ],
+      "started": 1797783008.2189069,
+      "finished": 1797783009.4799764,
+      "tokens": 56,
+      "error": null
+    },
+    {
+      "agent": "agent-7",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "raise HTTPException(status_code=200, detail=\"unknown gift card\")",
+          "new": "raise HTTPException(status_code=404, detail=\"unknown gift card\")"
+        }
+      ],
+      "started": 1797783008.2199092,
+      "finished": 1797783009.7294328,
+      "tokens": 56,
+      "error": null
+    },
+    {
+      "agent": "agent-2",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "        raise HTTPException(status_code=200, detail=\"unknown gift card\")",
+          "new": "        raise HTTPException(status_code=404, detail=\"unknown gift card\")"
+        }
+      ],
+      "started": 1797783008.2129438,
+      "finished": 1797783009.7294328,
+      "tokens": 58,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-2",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": true,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {},
+      "passed": true,
+      "ms": 4060
+    }
+  ],
+  "timings": {
+    "inject": 4859,
+    "detect": 5245,
+    "first_candidate": 7654,
+    "verified": 11993,
+    "swapped": 11993
+  },
+  "failed_requests": 0,
+  "total_requests": 384,
+  "escalated": false,
+  "models": [
+    "nexus"
+  ]
+}

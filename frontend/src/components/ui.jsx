@@ -17,9 +17,9 @@ export function GateSquares({ gates, size = 'md' }) {
         const val = gates ? gates[k] : undefined
         const cls =
           val === true
-            ? 'bg-good text-[#052e12] border-good'
+            ? 'bg-good text-on-good border-good'
             : val === false
-              ? 'bg-coral text-[#3b0710] border-coral'
+              ? 'bg-coral text-on-coral border-coral'
               : 'bg-line/60 text-mute border-line'
         return (
           <div
@@ -139,7 +139,7 @@ export function StageStrip({ state }) {
             >
               {fmtMs(t[key])}
             </div>
-            {done && <div className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-teal shadow-[0_0_8px_#5eead4]" />}
+            {done && <div className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-teal shadow-[0_0_8px_var(--color-teal)]" />}
           </div>
         )
       })}

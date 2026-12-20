@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { fetchIncident } from '../lib/api.js'
 import ReplayTheater from './ReplayTheater.jsx'
 import { Pill, Wordmark, fmtMs } from './ui.jsx'
+import ThemeToggle from './ThemeToggle.jsx'
 
 const CAPTION = (st) => {
   switch (st.stage) {
@@ -89,6 +90,7 @@ export default function ReplayBrowser({ incidents = [], initialIncidentId, onHom
             >
               Live demo
             </button>
+            <ThemeToggle />
           </div>
         </div>
       </header>

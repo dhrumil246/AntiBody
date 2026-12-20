@@ -5,6 +5,7 @@ import { fetchPlantMenu, plantBug } from '../lib/api.js'
 import { shortPath, splitLines, tokenizeLine, TOKEN_CLASS } from '../lib/code.js'
 import { sfx } from '../lib/sound.js'
 import { Wordmark } from './ui.jsx'
+import ThemeToggle from './ThemeToggle.jsx'
 
 const FEATURES = [
   ['gift_cards', 'Gift cards'],
@@ -195,6 +196,7 @@ export default function PlantBug({ onHome, onPlanted, onRandom, initialFeature =
           >
             Random bug instead
           </button>
+          <ThemeToggle />
         </div>
       </header>
 
@@ -209,7 +211,7 @@ export default function PlantBug({ onHome, onPlanted, onRandom, initialFeature =
             <span className="text-teal"> Teal line numbers</span> are new in this deploy.
           </p>
 
-          <div className="mt-4 overflow-hidden rounded-xl border border-line bg-[#060a0f]">
+          <div className="mt-4 overflow-hidden rounded-xl border border-line bg-code">
             <div className="flex items-center gap-1 border-b border-line bg-panel2/70 px-2 py-1.5" role="tablist" aria-label="Source files">
               {Object.keys(menu?.files || {}).map((f) => (
                 <button
@@ -303,7 +305,7 @@ export default function PlantBug({ onHome, onPlanted, onRandom, initialFeature =
                       <input
                         type="radio"
                         name="bug"
-                        className="mt-1 accent-[#fbbf24]"
+                        className="mt-1 accent-warn"
                         checked={choice === o.id}
                         onChange={() => setChoice(o.id)}
                       />
@@ -321,7 +323,7 @@ export default function PlantBug({ onHome, onPlanted, onRandom, initialFeature =
                     <input
                       type="radio"
                       name="bug"
-                      className="mt-1 accent-[#fbbf24]"
+                      className="mt-1 accent-warn"
                       checked={choice === 'custom'}
                       onChange={() => setChoice('custom')}
                     />
@@ -355,7 +357,7 @@ export default function PlantBug({ onHome, onPlanted, onRandom, initialFeature =
                 <button
                   onClick={submit}
                   disabled={sending || (choice === 'custom' && custom === original)}
-                  className="rounded-2xl bg-coral px-5 py-3.5 font-display text-lg font-bold text-[#14060a] transition hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="rounded-2xl bg-coral px-5 py-3.5 font-display text-lg font-bold text-on-coral transition hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {sending ? 'Checking live traffic can see it…' : 'Deploy it and watch it heal'}
                 </button>

@@ -18,6 +18,7 @@ export default defineConfig({
       '/incidents': 'http://127.0.0.1:8000',
       '/plant': 'http://127.0.0.1:8000',
       '/config': 'http://127.0.0.1:8000',
+      '/workspaces': 'http://127.0.0.1:8000',
     },
   },
   test: { environment: 'node' },

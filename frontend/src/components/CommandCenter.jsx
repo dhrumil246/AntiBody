@@ -8,6 +8,7 @@ import Heartbeat from './Heartbeat.jsx'
 import CustomerPhone from './CustomerPhone.jsx'
 import SoundToggle from './SoundToggle.jsx'
 import { Pill, Wordmark, fmtMs } from './ui.jsx'
+import ThemeToggle from './ThemeToggle.jsx'
 
 const INFECTED = new Set(['injected', 'detected', 'swarm', 'verified'])
 
@@ -115,9 +116,9 @@ export default function CommandCenter({ incidents = [], onHome, onReplays, onPla
 
   const idle = (
     <div className="grid gap-4 lg:grid-cols-12">
-      <div className="relative min-h-[560px] overflow-hidden rounded-2xl border border-line bg-[radial-gradient(ellipse_at_60%_45%,#0d1a24_0%,#070b10_68%)] lg:col-span-8">
+      <div className="relative min-h-[560px] overflow-hidden rounded-2xl border border-line bg-[radial-gradient(ellipse_at_60%_45%,var(--color-scene)_0%,var(--color-ground)_68%)] lg:col-span-8">
         <Immune stage="idle" lanes={{}} interactive className="absolute inset-0" />
-        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ground via-ground/80 to-transparent p-6 pt-24 sm:p-8 sm:pt-28">
+        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ground via-ground/[var(--wash)] to-transparent p-6 pt-24 sm:p-8 sm:pt-28">
           <h1 className="max-w-xl font-display text-4xl font-bold leading-[1.02] tracking-tight sm:text-5xl">
             Healthy. Eight antibodies on patrol.
           </h1>
@@ -129,10 +130,10 @@ export default function CommandCenter({ incidents = [], onHome, onReplays, onPla
             <button
               onClick={handleBreak}
               disabled={busy}
-              className="pulse-coral inline-flex items-center gap-2.5 rounded-2xl bg-coral px-6 py-3.5 font-display text-lg font-bold text-[#14060a] transition hover:brightness-110 active:scale-[0.98] disabled:opacity-60"
+              className="pulse-coral inline-flex items-center gap-2.5 rounded-2xl bg-coral px-6 py-3.5 font-display text-lg font-bold text-on-coral transition hover:brightness-110 active:scale-[0.98] disabled:opacity-60"
             >
               Break it at random
-              <kbd className="rounded-md bg-[#14060a]/15 px-1.5 font-mono text-xs">B</kbd>
+              <kbd className="rounded-md bg-on-coral/15 px-1.5 font-mono text-xs">B</kbd>
             </button>
             <button
               onClick={onPlant}
@@ -173,6 +174,7 @@ export default function CommandCenter({ incidents = [], onHome, onReplays, onPla
               {config?.pr_repo && <span className="text-mute">PRs → {config.pr_repo}</span>}
             </div>
             <SoundToggle />
+            <ThemeToggle />
             <button onClick={onReplays} className="rounded-xl border border-line px-3.5 py-2 text-xs font-bold text-mute transition hover:border-teal/50 hover:text-teal">
               Replays
             </button>
@@ -186,7 +188,7 @@ export default function CommandCenter({ incidents = [], onHome, onReplays, onPla
             <button
               onClick={handleBreak}
               disabled={busy}
-              className="rounded-xl bg-coral px-4 py-2 text-xs font-bold text-[#14060a] transition hover:brightness-110 active:scale-[0.98] disabled:cursor-wait disabled:opacity-60 sm:text-sm"
+              className="rounded-xl bg-coral px-4 py-2 text-xs font-bold text-on-coral transition hover:brightness-110 active:scale-[0.98] disabled:cursor-wait disabled:opacity-60 sm:text-sm"
             >
               {busy ? 'Healing…' : 'Break My App'}
             </button>

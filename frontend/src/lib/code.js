@@ -41,11 +41,11 @@ export function tokenizeLine(line) {
 
 export const TOKEN_CLASS = {
   com: 'text-mute/70 italic',
-  str: 'text-[#e6cf95]',
+  str: 'text-code-str',
   dec: 'text-teal',
-  num: 'text-[#b4bcff]',
-  kw: 'text-[#8fd8cf]',
-  bi: 'text-[#9fc3ec]',
+  num: 'text-code-num',
+  kw: 'text-code-kw',
+  bi: 'text-code-bi',
   fn: 'text-ink font-semibold',
   id: 'text-ink/85',
   op: 'text-mute',

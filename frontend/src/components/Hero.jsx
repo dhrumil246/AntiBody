@@ -3,6 +3,7 @@ import { Immune } from './IncidentTheater.jsx'
 import TwoAM from './TwoAM.jsx'
 import SoundToggle from './SoundToggle.jsx'
 import { Wordmark } from './ui.jsx'
+import ThemeToggle from './ThemeToggle.jsx'
 
 // measured, from runs/report/bench.md (n=30 per model, seed 1)
 const BENCH = [
@@ -40,7 +41,7 @@ function Reveal({ children, delay = 0, className = '' }) {
   )
 }
 
-export default function Hero({ onBreak, onPlant, onWatchReplay, onBrowse, live, stats, showcase }) {
+export default function Hero({ onBreak, onPlant, onWorkspaces, onTour, onWatchReplay, onBrowse, live, stats, showcase }) {
   const alert = live.errRate > 0.5
   return (
     <div className="relative">
@@ -48,19 +49,26 @@ export default function Hero({ onBreak, onPlant, onWatchReplay, onBrowse, live, 
       <section className="relative min-h-screen overflow-hidden">
         <div className="lab-bg pointer-events-none absolute inset-0" />
         <Immune stage="idle" alert={alert} interactive distance={8.2} className="absolute inset-0 opacity-40 md:left-[44%] md:opacity-100" />
-        <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,#070b10_0%,rgba(7,11,16,0.86)_34%,rgba(7,11,16,0)_70%)]" />
+        <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,var(--color-ground)_0%,color-mix(in_srgb,var(--color-ground)_86%,transparent)_34%,transparent_70%)]" />
 
         <div className="relative mx-auto flex min-h-screen w-full max-w-6xl flex-col px-6 pb-10 pt-6 sm:px-10">
           <header className="flex items-center justify-between">
             <Wordmark className="text-lg" />
             <nav className="flex items-center gap-5 text-sm text-mute">
-              <button onClick={onBrowse} className="transition hover:text-teal">
+              <button onClick={onTour} className="hidden transition hover:text-teal sm:block">
+                Take the tour
+              </button>
+              <button onClick={onWorkspaces} className="font-bold text-teal transition hover:text-ink">
+                Check my code
+              </button>
+              <button onClick={onBrowse} className="hidden transition hover:text-teal sm:block">
                 Replays
               </button>
               <button onClick={onPlant} className="hidden transition hover:text-teal sm:block">
                 Plant a bug
               </button>
               <SoundToggle />
+              <ThemeToggle />
             </nav>
           </header>
 
@@ -94,8 +102,9 @@ export default function Hero({ onBreak, onPlant, onWatchReplay, onBrowse, live, 
               className="mt-9 flex flex-wrap items-center gap-3"
             >
               <button
+                data-tour="break"
                 onClick={onBreak}
-                className="pulse-coral inline-flex items-center gap-3 rounded-2xl bg-coral px-7 py-4 font-display text-xl font-bold text-[#14060a] transition hover:brightness-110 active:scale-[0.98]"
+                className="pulse-coral inline-flex items-center gap-3 rounded-2xl bg-coral px-7 py-4 font-display text-xl font-bold text-on-coral transition hover:brightness-110 active:scale-[0.98]"
               >
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                   <path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12L13 2Z" fill="currentColor" />
@@ -103,12 +112,13 @@ export default function Hero({ onBreak, onPlant, onWatchReplay, onBrowse, live, 
                 Break My App
               </button>
               <button
+                data-tour="plant"
                 onClick={onPlant}
                 className="inline-flex items-center gap-2.5 rounded-2xl border border-teal/50 bg-ground/40 px-6 py-4 font-display text-lg font-bold text-teal backdrop-blur-sm transition hover:bg-teal/12"
               >
                 Plant your own bug
               </button>
-              <button onClick={onWatchReplay} className="px-2 py-4 text-sm text-mute underline-offset-4 transition hover:text-ink hover:underline">
+              <button data-tour="replays" onClick={onWatchReplay} className="px-2 py-4 text-sm text-mute underline-offset-4 transition hover:text-ink hover:underline">
                 or watch a saved heal
               </button>
             </motion.div>
@@ -120,7 +130,7 @@ export default function Hero({ onBreak, onPlant, onWatchReplay, onBrowse, live, 
               className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[13px] tabular-nums text-mute"
             >
               <span className="flex items-center gap-2">
-                <span className={`h-2 w-2 rounded-full ${alert ? 'bg-coral pulse-coral' : 'bg-good shadow-[0_0_10px_#4ade80]'}`} />
+                <span className={`h-2 w-2 rounded-full ${alert ? 'bg-coral pulse-coral' : 'bg-good shadow-[0_0_10px_var(--color-good)]'}`} />
                 <span className={alert ? 'text-coral' : 'text-ink'}>{alert ? 'shop is failing' : 'shop is live'}</span>
               </span>
               <span>{live.rps ? live.rps.toFixed(1) : '—'} req/s</span>
@@ -155,7 +165,7 @@ export default function Hero({ onBreak, onPlant, onWatchReplay, onBrowse, live, 
           <Reveal delay={0.1} className="mt-14">
             <ol className="relative grid gap-6 md:grid-cols-5 md:gap-4">
               <svg className="pointer-events-none absolute left-0 right-0 top-[11px] hidden h-2 w-full md:block" preserveAspectRatio="none" viewBox="0 0 100 2" aria-hidden="true">
-                <line x1="2" y1="1" x2="98" y2="1" stroke="#5eead4" strokeWidth="0.4" className="flow-line" opacity="0.6" vectorEffect="non-scaling-stroke" />
+                <line x1="2" y1="1" x2="98" y2="1" stroke="var(--color-teal)" strokeWidth="0.4" className="flow-line" opacity="0.6" vectorEffect="non-scaling-stroke" />
               </svg>
               {PIPE.map(([title, body], i) => (
                 <li key={title} className="relative">
@@ -243,7 +253,7 @@ export default function Hero({ onBreak, onPlant, onWatchReplay, onBrowse, live, 
             </h2>
           </Reveal>
           <Reveal delay={0.1} className="flex flex-wrap items-center gap-3">
-            <button onClick={onBreak} className="rounded-2xl bg-coral px-7 py-4 font-display text-xl font-bold text-[#14060a] transition hover:brightness-110 active:scale-[0.98]">
+            <button onClick={onBreak} className="rounded-2xl bg-coral px-7 py-4 font-display text-xl font-bold text-on-coral transition hover:brightness-110 active:scale-[0.98]">
               Break My App
             </button>
             <button onClick={onPlant} className="rounded-2xl border border-teal/50 px-6 py-4 font-display text-lg font-bold text-teal transition hover:bg-teal/10">

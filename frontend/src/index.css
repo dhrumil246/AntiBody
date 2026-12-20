@@ -1,6 +1,42 @@
 @import "tailwindcss";
 
+/* Colour meaning never changes: teal = healthy, coral = bug, good = healed, warn = detected. */
+
+/* Clinic: the default light theme */
 @theme {
+  --color-ground: #f3f8f8;
+  --color-panel: #ffffff;
+  --color-panel2: #eaf2f2;
+  --color-line: #c5d6d8;
+  --color-ink: #10262b;
+  --color-mute: #48636a;
+  --color-teal: #0f766e;
+  --color-coral: #be123c;
+  --color-good: #166534;
+  --color-warn: #92400e;
+  --color-on-coral: #ffffff;
+  --color-on-good: #ffffff;
+  --color-code: #fbfdfd;
+  --color-scene: #ffffff;
+  --color-code-str: #854d0e;
+  --color-code-num: #4338ca;
+  --color-code-kw: #0f766e;
+  --color-code-bi: #1d4ed8;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+}
+
+:root {
+  color-scheme: light;
+  --shade: rgb(16 38 43 / 0.16);
+  --wash: 90%;
+}
+
+/* Also works on one section, to keep it dark inside a light page */
+[data-theme='dark'] {
+  color-scheme: dark;
+  --shade: rgb(0 0 0 / 0.45);
+  --wash: 80%;
   --color-ground: #070b10;
   --color-panel: #0d141d;
   --color-panel2: #121821;
@@ -11,8 +47,14 @@
   --color-coral: #fb7185;
   --color-good: #4ade80;
   --color-warn: #fbbf24;
-  --font-mono: "JetBrains Mono", ui-monospace, monospace;
-  --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --color-on-coral: #14060a;
+  --color-on-good: #052e12;
+  --color-code: #060a0f;
+  --color-scene: #0d1a24;
+  --color-code-str: #e6cf95;
+  --color-code-num: #b4bcff;
+  --color-code-kw: #8fd8cf;
+  --color-code-bi: #9fc3ec;
 }
 
 html,
@@ -33,8 +75,8 @@ body {
 /* faint lab grid + vignette behind everything */
 .lab-bg {
   background-image:
-    linear-gradient(rgba(94, 234, 212, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(94, 234, 212, 0.035) 1px, transparent 1px);
+    linear-gradient(color-mix(in srgb, var(--color-teal) 3.5%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--color-teal) 3.5%, transparent) 1px, transparent 1px);
   background-size: 56px 56px;
   mask-image: radial-gradient(ellipse 90% 70% at 50% 35%, #000 35%, transparent 100%);
 }
@@ -50,29 +92,33 @@ body {
 }
 
 .text-glow-teal {
-  text-shadow: 0 0 28px rgba(94, 234, 212, 0.45);
+  text-shadow: 0 0 28px color-mix(in srgb, var(--color-teal) 45%, transparent);
 }
 
 .text-glow-coral {
-  text-shadow: 0 0 28px rgba(251, 113, 133, 0.45);
+  text-shadow: 0 0 28px color-mix(in srgb, var(--color-coral) 45%, transparent);
+}
+
+:root:not([data-theme='dark']) :is(.text-glow-teal, .text-glow-coral) {
+  text-shadow: none;
 }
 
 .shadow-teal {
-  box-shadow: 0 0 0 1px rgba(94, 234, 212, 0.35), 0 0 42px rgba(94, 234, 212, 0.14);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-teal) 35%, transparent), 0 0 42px color-mix(in srgb, var(--color-teal) 14%, transparent);
 }
 
 .shadow-coral {
-  box-shadow: 0 0 0 1px rgba(251, 113, 133, 0.4), 0 0 42px rgba(251, 113, 133, 0.16);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-coral) 40%, transparent), 0 0 42px color-mix(in srgb, var(--color-coral) 16%, transparent);
 }
 
 .shadow-good {
-  box-shadow: 0 0 0 1px rgba(74, 222, 128, 0.45), 0 0 42px rgba(74, 222, 128, 0.18);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-good) 45%, transparent), 0 0 42px color-mix(in srgb, var(--color-good) 18%, transparent);
 }
 
 .hatch {
   background-image: repeating-linear-gradient(
     -45deg,
-    rgba(251, 113, 133, 0.08) 0 8px,
+    color-mix(in srgb, var(--color-coral) 8%, transparent) 0 8px,
     transparent 8px 16px
   );
 }
@@ -100,13 +146,13 @@ body {
 
 @keyframes pulse-ring {
   0% {
-    box-shadow: 0 0 0 0 rgba(251, 113, 133, 0.5);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-coral) 50%, transparent);
   }
   70% {
-    box-shadow: 0 0 0 18px rgba(251, 113, 133, 0);
+    box-shadow: 0 0 0 18px color-mix(in srgb, var(--color-coral) 0%, transparent);
   }
   100% {
-    box-shadow: 0 0 0 0 rgba(251, 113, 133, 0);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-coral) 0%, transparent);
   }
 }
 .pulse-coral {
@@ -159,7 +205,7 @@ input[type="range"].scrub::-webkit-slider-thumb {
   border-radius: 999px;
   background: var(--color-teal);
   border: 3px solid var(--color-ground);
-  box-shadow: 0 0 14px rgba(94, 234, 212, 0.7);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--color-teal) 70%, transparent);
   cursor: pointer;
 }
 input[type="range"].scrub::-moz-range-thumb {
@@ -179,9 +225,9 @@ input[type="range"].scrub::-moz-range-thumb {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #1c2a3a;
+  background: var(--color-line);
   border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #2b4058;
+  background: var(--color-mute);
 }

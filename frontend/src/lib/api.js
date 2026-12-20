@@ -56,6 +56,24 @@ export async function fetchPostmortem(id) {
   return r.text()
 }
 
+async function workspaceCall(path = '', method = 'GET', body) {
+  const r = await fetch(`/workspaces${path}`, {
+    method,
+    headers: body ? { 'content-type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  })
+  const data = r.status === 204 ? null : await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error(typeof data?.detail === 'string' ? data.detail : 'Something went wrong. Try again.')
+  return data
+}
+
+export const fetchWorkspaces = () => workspaceCall()
+export const fetchRepos = () => workspaceCall('/repos')
+export const fetchWorkspace = (id) => workspaceCall(`/${encodeURIComponent(id)}`)
+export const addWorkspace = (repo, trusted) => workspaceCall('', 'POST', { repo, trusted })
+export const checkWorkspace = (id, again) => workspaceCall(`/${encodeURIComponent(id)}/check`, 'POST', { again })
+export const removeWorkspace = (id) => workspaceCall(`/${encodeURIComponent(id)}`, 'DELETE')
+
 // One shared SSE connection for the whole app. Every subscriber gets every
 // event — two EventSources would split the server's single event queue.
 const listeners = new Set()

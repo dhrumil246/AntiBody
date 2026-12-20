@@ -17,6 +17,8 @@ from antibody.edits import EditError
 from antibody.inject import NoVisibleMutant, build_planted_deploy, list_features, load_feature
 from antibody.pr import load_record
 from antibody.types import HealResult
+from antibody.workspace_api import build_router
+from antibody.workspaces import Workspaces
 
 STATIC = Path(__file__).resolve().parent / "static"
 ALLOWED_ORIGINS = ("http://127.0.0.1:8000", "http://localhost:8000",
@@ -62,6 +64,10 @@ def create_app(antibody, incidents_dir: Path | None = None, base: Path | None = 
     app = FastAPI(title="Antibody")
     inc_dir = Path(incidents_dir) if incidents_dir else antibody.incidents_dir
     base_dir = Path(base) if base else antibody.base
+
+    app.include_router(build_router(Workspaces(
+        antibody.model, antibody.n, antibody.llm,
+        example=os.environ.get("ANTIBODY_PR_REPO", ""))))
 
     assets = STATIC / "assets"
     if assets.is_dir():

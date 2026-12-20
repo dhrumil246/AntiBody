@@ -26,11 +26,11 @@ function laneStatus(lane, winner, stage) {
 }
 
 const CURSOR_TONE = {
-  thinking: { fill: '#5eead4', chip: 'bg-teal/90 text-ground', opacity: 0.8 },
-  docked: { fill: '#fbbf24', chip: 'bg-warn text-ground', opacity: 1 },
-  passed: { fill: '#4ade80', chip: 'bg-good text-ground', opacity: 1 },
-  winner: { fill: '#4ade80', chip: 'bg-good text-ground', opacity: 1 },
-  rejected: { fill: '#fb7185', chip: 'bg-coral/80 text-ground', opacity: 0.35 },
+  thinking: { fill: 'var(--color-teal)', chip: 'bg-teal/90 text-ground', opacity: 0.8 },
+  docked: { fill: 'var(--color-warn)', chip: 'bg-warn text-ground', opacity: 1 },
+  passed: { fill: 'var(--color-good)', chip: 'bg-good text-ground', opacity: 1 },
+  winner: { fill: 'var(--color-good)', chip: 'bg-good text-ground', opacity: 1 },
+  rejected: { fill: 'var(--color-coral)', chip: 'bg-coral/80 text-ground', opacity: 0.35 },
 }
 
 function Cursor({ name, status, top, left, note }) {
@@ -46,10 +46,10 @@ function Cursor({ name, status, top, left, note }) {
         top: 0,
       }}
     >
-      <svg width="13" height="17" viewBox="0 0 13 17" className="mt-0.5 drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]">
-        <path d="M1 1v13.5l3.6-3.4 2.4 5.4 2.2-1-2.4-5.3H12L1 1Z" fill={tone.fill} stroke="#070b10" strokeWidth="1.2" strokeLinejoin="round" />
+      <svg width="13" height="17" viewBox="0 0 13 17" className="mt-0.5 drop-shadow-[0_2px_4px_var(--shade)]">
+        <path d="M1 1v13.5l3.6-3.4 2.4 5.4 2.2-1-2.4-5.3H12L1 1Z" fill={tone.fill} stroke="var(--color-ground)" strokeWidth="1.2" strokeLinejoin="round" />
       </svg>
-      <span className={`mt-2.5 whitespace-nowrap rounded-md px-1.5 py-px font-sans text-[10.5px] font-bold shadow-[0_2px_8px_rgba(0,0,0,0.45)] ${tone.chip}`}>
+      <span className={`mt-2.5 whitespace-nowrap rounded-md px-1.5 py-px font-sans text-[10.5px] font-bold shadow-[0_2px_8px_var(--shade)] ${tone.chip}`}>
         {name.replace('agent-', 'a')}
         {note ? <span className="font-medium opacity-80"> {note}</span> : null}
       </span>
@@ -246,7 +246,7 @@ export default function CodeSurgery({ state, height = 420 }) {
                 : ''
 
   return (
-    <div className="overflow-hidden rounded-xl border border-line bg-[#060a0f]">
+    <div className="overflow-hidden rounded-xl border border-line bg-code">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-panel2/70 px-2 py-1.5">
         <div className="flex items-center gap-1" role="tablist" aria-label="Source files">
           {files.map((f) => {

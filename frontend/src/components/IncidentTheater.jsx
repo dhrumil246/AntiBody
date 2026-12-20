@@ -150,8 +150,8 @@ function HotSwapFlow({ state }) {
         </div>
         <div className="relative h-10 min-w-12 flex-1">
           <svg className="h-full w-full" preserveAspectRatio="none" viewBox="0 0 200 40">
-            <line x1="0" y1="20" x2="200" y2="20" stroke={healed ? '#4ade80' : '#fb7185'} strokeWidth="2" className="flow-line" opacity="0.85" />
-            <polygon points="196,14 200,20 196,26" fill={healed ? '#4ade80' : '#fb7185'} />
+            <line x1="0" y1="20" x2="200" y2="20" stroke={healed ? 'var(--color-good)' : 'var(--color-coral)'} strokeWidth="2" className="flow-line" opacity="0.85" />
+            <polygon points="196,14 200,20 196,26" fill={healed ? 'var(--color-good)' : 'var(--color-coral)'} />
           </svg>
         </div>
         <div className={`${node} ${brokenStopped ? 'border-line bg-panel2/40 opacity-50 line-through' : 'border-coral bg-coral/10'}`}>
@@ -226,7 +226,7 @@ function Outcome({ state, meta, onPostmortem }) {
             href={pr.url}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-2 rounded-xl bg-good px-4 py-2.5 text-sm font-bold text-[#052e12] transition hover:brightness-110"
+            className="inline-flex items-center gap-2 rounded-xl bg-good px-4 py-2.5 text-sm font-bold text-on-good transition hover:brightness-110"
           >
             <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
               <path d="M5 3.25a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Zm0 2.122a2.25 2.25 0 1 0-1.5 0v5.256a2.25 2.25 0 1 0 1.5 0V5.372Zm7-.122a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5ZM12 3a2.25 2.25 0 0 0-.75 4.372V9.5a.75.75 0 0 1-.75.75H8.06l.72-.72a.75.75 0 0 0-1.06-1.06l-2 2a.75.75 0 0 0 0 1.06l2 2a.75.75 0 1 0 1.06-1.06l-.72-.72h2.44A2.25 2.25 0 0 0 12.75 9.5V7.372A2.25 2.25 0 0 0 12 3ZM4.25 12a.75.75 0 1 1 0 1.5.75.75 0 0 1 0-1.5Z" />
@@ -414,7 +414,7 @@ export default function IncidentTheater({ state, meta = {}, aside = null, idle =
                 </div>
               )}
             </div>
-            <div className={`relative overflow-hidden rounded-xl border border-line bg-[radial-gradient(ellipse_at_center,#0d1a24_0%,#070b10_70%)] ${wide ? 'h-[300px] lg:col-span-5 lg:h-auto' : 'h-[300px]'}`}>
+            <div className={`relative overflow-hidden rounded-xl border border-line bg-[radial-gradient(ellipse_at_center,var(--color-scene)_0%,var(--color-ground)_70%)] ${wide ? 'h-[300px] lg:col-span-5 lg:h-auto' : 'h-[300px]'}`}>
               <Immune stage={stage} lanes={lanes} winner={winner} className="absolute inset-0" />
               <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-wrap gap-x-4 gap-y-1 px-4 pb-3 text-[11px] text-mute">
                 <span className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-teal" /> app</span>

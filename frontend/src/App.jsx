@@ -7,6 +7,9 @@ import CommandCenter from './components/CommandCenter.jsx'
 import ReplayBrowser from './components/ReplayBrowser.jsx'
 import DemoMode from './components/DemoMode.jsx'
 import PlantBug from './components/PlantBug.jsx'
+import Workspaces from './components/Workspaces.jsx'
+import Tour from './components/Tour.jsx'
+import { markTourSeen, tourSeen } from './lib/tour.js'
 
 const SHOWCASE = 'inc-1797532372203-41132d'
 
@@ -44,13 +47,14 @@ export default function App() {
   const [view, setView] = useState(() => {
     if (q.demo) return 'demo'
     if (q.replay) return 'replays'
-    if (['live', 'replays', 'plant'].includes(q.view)) return q.view
+    if (['live', 'replays', 'plant', 'workspaces'].includes(q.view)) return q.view
     return 'home'
   })
   const [incidents, setIncidents] = useState([])
   const [autoBreak, setAutoBreak] = useState(q.view === 'live' && q.brk)
   const [replayId, setReplayId] = useState(q.replay || null)
   const [live, setLive] = useState({ rps: 0, errRate: 0, total: 0, failed: 0 })
+  const [touring, setTouring] = useState(() => view === 'home' && !tourSeen())
   useLenis(view)
 
   const go = useCallback((v, extra = {}) => {
@@ -60,6 +64,12 @@ export default function App() {
     url.search = v === 'home' ? '' : `?view=${v}`
     window.history.replaceState(null, '', url)
   }, [])
+
+  const endTour = useCallback(() => {
+    markTourSeen()
+    setTouring(false)
+  }, [])
+  const tour = touring && <Tour onView={go} onClose={endTour} />
 
   const refreshIncidents = useCallback(() => {
     fetchIncidents()
@@ -93,6 +103,15 @@ export default function App() {
   const stats = useMemo(() => ({ total: incidents.length }), [incidents])
 
   if (view === 'demo') return <DemoMode onExit={() => go('home')} />
+
+  if (view === 'workspaces') {
+    return (
+      <>
+        <Workspaces onHome={() => go('home')} />
+        {tour}
+      </>
+    )
+  }
 
   if (view === 'plant') {
     return (
@@ -133,20 +152,25 @@ export default function App() {
   }
 
   return (
-    <Hero
-      live={live}
-      stats={stats}
-      showcase={showcase}
-      onBreak={() => go('live', { autoBreak: true })}
-      onPlant={() => go('plant')}
-      onWatchReplay={() => {
-        setReplayId(showcase?.id || null)
-        go('replays')
-      }}
-      onBrowse={() => {
-        setReplayId(null)
-        go('replays')
-      }}
-    />
+    <>
+      <Hero
+        live={live}
+        stats={stats}
+        showcase={showcase}
+        onBreak={() => go('live', { autoBreak: true })}
+        onPlant={() => go('plant')}
+        onWorkspaces={() => go('workspaces')}
+        onTour={() => setTouring(true)}
+        onWatchReplay={() => {
+          setReplayId(showcase?.id || null)
+          go('replays')
+        }}
+        onBrowse={() => {
+          setReplayId(null)
+          go('replays')
+        }}
+      />
+      {tour}
+    </>
   )
 }

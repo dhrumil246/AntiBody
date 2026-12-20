@@ -63,7 +63,7 @@ function Intro() {
         Your deploy broke at 2am. It already fixed itself — 2.62s, no rollback.
       </p>
       <div className="mt-10 flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-mute">
-        <span className="h-1.5 w-1.5 rounded-full bg-teal shadow-[0_0_8px_#5eead4]" />
+        <span className="h-1.5 w-1.5 rounded-full bg-teal shadow-[0_0_8px_var(--color-teal)]" />
         replaying a real saved incident
       </div>
     </motion.div>
@@ -110,7 +110,7 @@ function Proof({ incident }) {
         <div className="rounded-xl border border-line bg-panel2 px-5 py-3 font-mono text-lg font-bold">
           <span className="text-teal">$</span> python -m antibody up
         </div>
-        <div className="inline-flex items-center gap-2 rounded-2xl bg-coral px-7 py-3.5 font-display text-lg font-bold text-[#14060a]">
+        <div className="inline-flex items-center gap-2 rounded-2xl bg-coral px-7 py-3.5 font-display text-lg font-bold text-on-coral">
           Break My App
         </div>
         <div className="text-xs text-mute">Break it. Watch it heal.</div>

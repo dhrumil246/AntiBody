@@ -1,16 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
+import { useTheme } from '../../lib/theme.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 // The app is a cell. Requests stream into it, a bug shows up as pathogens on its membrane,
 // and each swarm agent is an antibody that searches, docks, and binds (or is rejected).
 
-const TEAL = new THREE.Color('#5eead4')
-const CORAL = new THREE.Color('#fb7185')
-const GOOD = new THREE.Color('#4ade80')
-const WARN = new THREE.Color('#fbbf24')
-const DIM = new THREE.Color('#2a3b4e')
+const color = (hex) => new THREE.Color(hex)
+// Custom shaders skip three's colour conversion, which turns teal nearly black on a light page.
+const trueColour = (frag) => frag.replace(/}\s*$/, '#include <colorspace_fragment>\n}')
+// Additive glow disappears on a light page, so the light palette is darker and blends normally.
+const PALETTES = {
+  dark: { TEAL: color('#5eead4'), CORAL: color('#fb7185'), GOOD: color('#4ade80'), WARN: color('#fbbf24'), DIM: color('#2a3b4e'), blending: THREE.AdditiveBlending, core: 0.55, wire: 0.1, dots: (frag) => frag },
+  light: { TEAL: color('#0f9488'), CORAL: color('#d61f4c'), GOOD: color('#15803d'), WARN: color('#b45309'), DIM: color('#9fb3b6'), blending: THREE.NormalBlending, core: 0.2, wire: 0.22, dots: trueColour },
+}
 
 const CELL_R = 1.55
 const PATHOGENS = 6
@@ -67,7 +71,7 @@ void main() {
   gl_FragColor = vec4(col * (0.7 + vGlow * 0.9), a * (0.62 + vGlow * 0.38));
 }`
 
-function Membrane({ infectRef, healthyColor }) {
+function Membrane({ pal, infectRef, healthyColor }) {
   const { gl } = useThree()
   const geo = useMemo(() => {
     const pts = fibonacci(2600, CELL_R)
@@ -81,19 +85,19 @@ function Membrane({ infectRef, healthyColor }) {
     () =>
       new THREE.ShaderMaterial({
         vertexShader: membraneVert,
-        fragmentShader: membraneFrag,
+        fragmentShader: pal.dots(membraneFrag),
         transparent: true,
         depthWrite: false,
-        blending: THREE.AdditiveBlending,
+        blending: pal.blending,
         uniforms: {
           uTime: { value: 0 },
           uInfect: { value: 0 },
           uPixel: { value: gl.getPixelRatio() * 2.2 },
-          uColorA: { value: TEAL.clone() },
-          uColorB: { value: CORAL.clone() },
+          uColorA: { value: pal.TEAL.clone() },
+          uColorB: { value: pal.CORAL.clone() },
         },
       }),
-    [gl],
+    [gl, pal],
   )
   useFrame((_, dt) => {
     mat.uniforms.uTime.value += dt
@@ -135,7 +139,7 @@ void main() {
   gl_FragColor = vec4(mix(uGood, uBad, vBad), smoothstep(0.5, 0.1, d) * vAlpha * 0.85);
 }`
 
-function Traffic({ failRef }) {
+function Traffic({ pal, failRef }) {
   const { gl } = useThree()
   const geo = useMemo(() => {
     const n = 220
@@ -158,19 +162,19 @@ function Traffic({ failRef }) {
     () =>
       new THREE.ShaderMaterial({
         vertexShader: trafficVert,
-        fragmentShader: trafficFrag,
+        fragmentShader: pal.dots(trafficFrag),
         transparent: true,
         depthWrite: false,
-        blending: THREE.AdditiveBlending,
+        blending: pal.blending,
         uniforms: {
           uTime: { value: 0 },
           uFail: { value: 0 },
           uPixel: { value: gl.getPixelRatio() * 2 },
-          uGood: { value: TEAL.clone() },
-          uBad: { value: CORAL.clone() },
+          uGood: { value: pal.TEAL.clone() },
+          uBad: { value: pal.CORAL.clone() },
         },
       }),
-    [gl],
+    [gl, pal],
   )
   useFrame((_, dt) => {
     mat.uniforms.uTime.value += dt
@@ -194,11 +198,11 @@ function pathogenGeometry() {
 
 const PATHOGEN_DIRS = fibonacci(PATHOGENS + 2).slice(1, PATHOGENS + 1)
 
-function Pathogens({ presentRef }) {
+function Pathogens({ pal, presentRef }) {
   const geo = useMemo(pathogenGeometry, [])
   const mat = useMemo(
     () =>
-      new THREE.MeshBasicMaterial({ color: CORAL }),
+      new THREE.MeshBasicMaterial({ color: pal.CORAL }),
     [],
   )
   const refs = useRef([])
@@ -259,14 +263,14 @@ function laneState(lane, stage, winner, name) {
   return 'orbit'
 }
 
-function Antibodies({ live }) {
+function Antibodies({ pal, live }) {
   const geo = useMemo(antibodyGeometry, [])
   const mats = useMemo(
     () =>
       Array.from(
         { length: AGENTS },
         () =>
-          new THREE.MeshBasicMaterial({ color: TEAL.clone(), transparent: true }),
+          new THREE.MeshBasicMaterial({ color: pal.TEAL.clone(), transparent: true }),
       ),
     [],
   )
@@ -302,7 +306,7 @@ function Antibodies({ live }) {
       m.lookAt(look)
       const mat = mats[i]
       const col =
-        st === 'winner' ? GOOD : st === 'rejected' ? (stage === 'unhealed' ? CORAL : DIM) : st === 'docking' ? WARN : st === 'home' ? GOOD : TEAL
+        st === 'winner' ? pal.GOOD : st === 'rejected' ? (stage === 'unhealed' ? pal.CORAL : pal.DIM) : st === 'docking' ? pal.WARN : st === 'home' ? pal.GOOD : pal.TEAL
       mat.color.lerp(col, 0.08)
       const targetOpacity = st === 'rejected' ? 0.35 : 1
       mat.opacity += (targetOpacity - mat.opacity) * 0.08
@@ -323,16 +327,16 @@ function Antibodies({ live }) {
 
 // ---- shockwave on detection and heal ------------------------------------------
 
-function Shockwave({ pulseRef }) {
+function Shockwave({ pal, pulseRef }) {
   const ref = useRef()
   const mat = useMemo(
     () =>
       new THREE.MeshBasicMaterial({
-        color: GOOD,
+        color: pal.GOOD,
         transparent: true,
         opacity: 0,
         side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
+        blending: pal.blending,
         depthWrite: false,
       }),
     [],
@@ -373,24 +377,24 @@ function glowTexture() {
   return new THREE.CanvasTexture(c)
 }
 
-function Core({ infectRef, healthyColor }) {
+function Core({ pal, infectRef, healthyColor }) {
   const tex = useMemo(glowTexture, [])
   const mat = useMemo(
     () =>
       new THREE.SpriteMaterial({
         map: tex,
-        color: TEAL,
+        color: pal.TEAL,
         transparent: true,
-        blending: THREE.AdditiveBlending,
+        blending: pal.blending,
         depthWrite: false,
-        opacity: 0.55,
+        opacity: pal.core,
       }),
-    [tex],
+    [tex, pal],
   )
   const wire = useRef()
   const col = useMemo(() => new THREE.Color(), [])
   useFrame((state, dt) => {
-    col.copy(healthyColor.current).lerp(CORAL, infectRef.current)
+    col.copy(healthyColor.current).lerp(pal.CORAL, infectRef.current)
     mat.color.lerp(col, 0.1)
     if (wire.current) {
       wire.current.rotation.y += dt * 0.12
@@ -403,7 +407,7 @@ function Core({ infectRef, healthyColor }) {
       <sprite material={mat} scale={[3.4, 3.4, 1]} />
       <lineSegments ref={wire}>
         <edgesGeometry args={[new THREE.IcosahedronGeometry(CELL_R * 0.62, 1)]} />
-        <lineBasicMaterial color={TEAL} transparent opacity={0.1} />
+        <lineBasicMaterial color={pal.TEAL} transparent opacity={pal.wire} />
       </lineSegments>
     </>
   )
@@ -435,12 +439,12 @@ function Rig({ live, interactive, children }) {
   return <group ref={group}>{children}</group>
 }
 
-function Scene({ live, interactive }) {
+function Scene({ pal, live, interactive }) {
   const infectRef = useRef(0)
   const failRef = useRef(0)
   const presentRef = useRef(0)
-  const healthyColor = useRef(TEAL.clone())
-  const pulseRef = useRef({ id: 0, color: GOOD })
+  const healthyColor = useRef(pal.TEAL.clone())
+  const pulseRef = useRef({ id: 0, color: pal.GOOD })
   const prevStage = useRef('idle')
 
   useFrame((_, dt) => {
@@ -450,12 +454,12 @@ function Scene({ live, interactive }) {
     infectRef.current += ((infected ? 1 : 0) - infectRef.current) * k
     failRef.current = infected ? 0.55 : 0
     presentRef.current = infected ? 1 : 0
-    const healthy = stage === 'swapped' ? GOOD : TEAL
+    const healthy = stage === 'swapped' ? pal.GOOD : pal.TEAL
     healthyColor.current.lerp(healthy, 0.02)
     if (stage !== prevStage.current) {
-      if (stage === 'swapped') pulseRef.current = { id: pulseRef.current.id + 1, color: GOOD }
-      if (stage === 'detected') pulseRef.current = { id: pulseRef.current.id + 1, color: CORAL }
-      if (stage === 'injected' || stage === 'idle') healthyColor.current.copy(TEAL)
+      if (stage === 'swapped') pulseRef.current = { id: pulseRef.current.id + 1, color: pal.GOOD }
+      if (stage === 'detected') pulseRef.current = { id: pulseRef.current.id + 1, color: pal.CORAL }
+      if (stage === 'injected' || stage === 'idle') healthyColor.current.copy(pal.TEAL)
       prevStage.current = stage
     }
   })
@@ -465,12 +469,12 @@ function Scene({ live, interactive }) {
       <ambientLight intensity={0.5} />
       <pointLight position={[3, 3, 4]} intensity={30} color="#bff7ee" />
       <pointLight position={[-4, -2, -3]} intensity={12} color="#5eead4" />
-      <Core infectRef={infectRef} healthyColor={healthyColor} />
-      <Membrane infectRef={infectRef} healthyColor={healthyColor} />
-      <Traffic failRef={failRef} />
-      <Pathogens presentRef={presentRef} />
-      <Antibodies live={live} />
-      <Shockwave pulseRef={pulseRef} />
+      <Core pal={pal} infectRef={infectRef} healthyColor={healthyColor} />
+      <Membrane pal={pal} infectRef={infectRef} healthyColor={healthyColor} />
+      <Traffic pal={pal} failRef={failRef} />
+      <Pathogens pal={pal} presentRef={presentRef} />
+      <Antibodies pal={pal} live={live} />
+      <Shockwave pal={pal} pulseRef={pulseRef} />
     </Rig>
   )
 }
@@ -480,6 +484,7 @@ function Scene({ live, interactive }) {
  * lanes / winner: from the theater state. alert: force the infected look (hero, from live error rate).
  */
 export default function ImmuneScene({ stage = 'idle', lanes = {}, winner = null, alert = false, interactive = false, distance = 6.4, className = '' }) {
+  const theme = useTheme()
   const wrap = useRef(null)
   const [visible, setVisible] = useState(true)
   const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
@@ -502,7 +507,7 @@ export default function ImmuneScene({ stage = 'idle', lanes = {}, winner = null,
         camera={{ position: [0, 0.3, distance], fov: 40 }}
         gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
       >
-        <Scene live={live} interactive={interactive} />
+        <Scene key={theme} pal={PALETTES[theme]} live={live} interactive={interactive} />
       </Canvas>
     </div>
   )

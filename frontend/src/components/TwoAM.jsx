@@ -46,7 +46,7 @@ export default function TwoAM({ incident }) {
   const rightDone = rightMs >= endMs - 1
 
   return (
-    <section ref={ref} className="relative h-[320vh]" aria-label="A bad deploy at 2:03 AM, with and without Antibody">
+    <section ref={ref} data-theme="dark" className="relative h-[320vh] bg-ground text-ink" aria-label="A bad deploy at 2:03 AM, with and without Antibody">
       <div className="sticky top-0 flex h-screen flex-col justify-center overflow-hidden px-6 sm:px-10">
         <div className="mx-auto w-full max-w-6xl">
           <h2 className="max-w-3xl font-display text-[clamp(2.2rem,5vw,4rem)] font-bold leading-[1.02] tracking-tight">

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { sfx } from '../lib/sound.js'
+import { useTheme } from '../lib/theme.js'
 
 // Sweep-style ECG for live traffic. Healthy: steady sinus rhythm. Failing requests: an
 // irregular coral trace. Beat rate follows requests per second.
@@ -11,6 +12,7 @@ function complex(phase) {
 }
 
 export default function Heartbeat({ rps = 0, errRate = 0, failing = false, total = 0, failed = 0, compact = false }) {
+  const theme = useTheme()
   const canvas = useRef(null)
   const live = useRef({ rps, failing })
   live.current = { rps, failing }
@@ -19,6 +21,8 @@ export default function Heartbeat({ rps = 0, errRate = 0, failing = false, total
     const el = canvas.current
     if (!el) return
     const ctx = el.getContext('2d')
+    const css = getComputedStyle(el)
+    const [paper, healthy, sick] = ['code', 'teal', 'coral'].map((c) => css.getPropertyValue(`--color-${c}`).trim())
     const dpr = Math.min(window.devicePixelRatio || 1, 2)
     let w = 0
     let h = 0
@@ -28,7 +32,7 @@ export default function Heartbeat({ rps = 0, errRate = 0, failing = false, total
       el.width = w * dpr
       el.height = h * dpr
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-      ctx.fillStyle = '#060a0f'
+      ctx.fillStyle = paper
       ctx.fillRect(0, 0, w, h)
     }
     resize()
@@ -67,12 +71,12 @@ export default function Heartbeat({ rps = 0, errRate = 0, failing = false, total
         const y = h * 0.62 - v * h * 0.48
         const nx = x + (speed * sdt)
         // erase ahead of the write head
-        ctx.fillStyle = '#060a0f'
+        ctx.fillStyle = paper
         ctx.fillRect(nx, 0, 14, h)
-        ctx.strokeStyle = bad ? '#fb7185' : '#5eead4'
+        ctx.strokeStyle = bad ? sick : healthy
         ctx.lineWidth = 1.8
-        ctx.shadowColor = bad ? 'rgba(251,113,133,0.8)' : 'rgba(94,234,212,0.7)'
-        ctx.shadowBlur = 6
+        ctx.shadowColor = bad ? sick : healthy
+        ctx.shadowBlur = theme === 'dark' ? 6 : 0
         if (lastY !== null && nx > x) {
           ctx.beginPath()
           ctx.moveTo(x, lastY)
@@ -94,7 +98,7 @@ export default function Heartbeat({ rps = 0, errRate = 0, failing = false, total
       cancelAnimationFrame(raf)
       ro?.disconnect()
     }
-  }, [])
+  }, [theme])
 
   return (
     <div className="glass rounded-2xl p-4">

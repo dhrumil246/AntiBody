@@ -87,7 +87,7 @@ export default function ReplayTheater({
     <div className="flex flex-col gap-4">
       {cap && (
         <div className="glass flex items-center gap-3 rounded-2xl border-teal/30 px-4 py-3">
-          <span className="h-2 w-2 shrink-0 rounded-full bg-teal shadow-[0_0_10px_#5eead4]" />
+          <span className="h-2 w-2 shrink-0 rounded-full bg-teal shadow-[0_0_10px_var(--color-teal)]" />
           <div className="font-display text-base font-bold text-ink sm:text-lg">{cap}</div>
         </div>
       )}

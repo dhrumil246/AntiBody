@@ -1,0 +1,46 @@
+// Steps of one check, in order; keys match antibody/workspaces.py.
+export const STEPS = [
+  ['pull', 'Getting the latest code from GitHub'],
+  ['setup', "Installing the project's packages"],
+  ['tests', "Running the project's own tests"],
+  ['agents', 'Agents are reading the code'],
+  ['verify', 'Testing every fix on a separate copy'],
+]
+
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
+
+export function checkSummary(r) {
+  const t = r.tests
+  const tests = {
+    passed: () => `All ${t.passed} passed`,
+    failed: () => `${t.failing.length} failed, ${t.passed} passed`,
+    none: () => 'None found',
+    timeout: () => 'Took too long',
+    error: () => 'Could not run',
+  }[t?.status]?.() ?? 'Not run'
+
+  const count = (status) => r.findings.filter((f) => f.status === status).length
+  const fixes = [
+    [count('proven'), 'proven fix', 'proven fixes'],
+    [count('tested'), 'tested fix', 'tested fixes'],
+    [count('suggested'), 'suggestion', 'suggestions'],
+  ].filter(([n]) => n)
+  let title = 'No bugs found'
+  let tone = 'good'
+  if (fixes.length) title = fixes.map(([n, one, many]) => `${n} ${n === 1 ? one : many}`).join(', ')
+  else if (!r.agents) title = 'Code not reviewed'
+  else if (r.agents.failed === r.agents.asked) title = 'Review failed'
+  else if (t?.status === 'failed') title = 'Tests fail, no fix found'
+  else if (r.rejected) title = 'Possible bugs, but no fix passed testing'
+  if (r.findings.length) tone = 'warn'
+  else if (title !== 'No bugs found') tone = r.agents && !r.rejected ? 'coral' : 'warn'
+  return { title, tone, tests }
+}
+
+export function timeAgo(seconds, now = Date.now() / 1000) {
+  const min = Math.floor((now - seconds) / 60)
+  if (min < 1) return 'just now'
+  if (min < 60) return `${min} min ago`
+  if (min < 1440) return `${plural(Math.floor(min / 60), 'hour')} ago`
+  return `${plural(Math.floor(min / 1440), 'day')} ago`
+}

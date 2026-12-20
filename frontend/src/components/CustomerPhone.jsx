@@ -74,7 +74,7 @@ function Screen({ ev }) {
   if (ev.status === 0 || ev.status >= 500) {
     return (
       <div className="flex h-full flex-col items-center justify-center text-center">
-        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#fb7185" strokeWidth="1.8" strokeLinecap="round">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--color-coral)" strokeWidth="1.8" strokeLinecap="round">
           <circle cx="12" cy="12" r="9" />
           <path d="M12 7.5v5.5M12 16.5v.01" />
         </svg>
@@ -206,7 +206,7 @@ export default function CustomerPhone({ ev, served = 0, hurt = 0 }) {
           {served.toLocaleString()} sampled · <span className={hurt ? 'text-coral' : ''}>{hurt} hurt</span>
         </span>
       </div>
-      <div className="mx-auto w-full max-w-[264px] rounded-[34px] border border-line bg-[#0a1017] p-2 shadow-[0_18px_40px_rgba(0,0,0,0.45)]">
+      <div className="mx-auto w-full max-w-[264px] rounded-[34px] border border-line bg-panel p-2 shadow-[0_18px_40px_var(--shade)]">
         <div className={`relative h-[372px] overflow-hidden rounded-[27px] border ${ev && !ev.ok ? 'border-coral/60' : 'border-line/60'} bg-panel transition-colors`}>
           <div className="flex items-center justify-between px-4 pb-1 pt-2.5 font-mono text-[10px] text-mute">
             <span>localhost:8100</span>

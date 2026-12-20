@@ -38,6 +38,7 @@ from antibody.types import Edit
 
 ROOT = Path("runs/workspaces")
 PROMPT_PATH = Path(__file__).resolve().parent.parent / "prompts" / "review.md"
+SECOND_PATH = PROMPT_PATH.with_name("double_check.md")
 REPO_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$")
 # Installed when a project imports them but lists no dependencies. Only names whose package is
 # called the same, so a typo in someone's import can never install an unknown package.
@@ -53,9 +54,7 @@ TEST_TIMEOUT = settings.TEST_S
 INSTALL_TIMEOUT = settings.INSTALL_S
 EXPLAIN_TIMEOUT = 12.0
 AGENT_TRIES = settings.AGENT_TRIES  # a try that goes wrong is dropped after a few seconds
-MAX_GROUPS = settings.MAX_BUGS  # distinct bugs tested per check
 MAX_TRIES = settings.FIXES_PER_BUG  # fixes tried per bug
-MAX_REPAIRS = settings.MAX_BUGS  # fixes sent back once because their edits did not match the code
 MAX_COMMITS = settings.MAX_COMMITS
 MAX_HISTORY = settings.CHECKS_KEPT  # checks kept per workspace
 SCOPE = 2  # raised when checks learn to read more, so projects get one full check again
@@ -130,6 +129,19 @@ def split_files(files: dict[str, str | None], most: int, budget: int = SOURCE_BU
     return batches, left_out
 
 
+def parse_verdict(text: str) -> dict:
+    """{"real": bool, "reason": str} from a second agent; {} if the reply has none."""
+    dec = json.JSONDecoder()
+    for m in re.finditer(r"{", text):
+        try:
+            obj, _ = dec.raw_decode(text, m.start())
+        except json.JSONDecodeError:
+            continue
+        if isinstance(obj, dict) and isinstance(obj.get("real"), bool):
+            return obj
+    return {}
+
+
 def parse_findings(text: str) -> list[dict]:
     dec = json.JSONDecoder()
     for m in re.finditer(r"{", text):
@@ -175,6 +187,33 @@ def locate(finding: dict, sources: dict[str, str]) -> tuple[str, int, int] | Non
         tail += 1
     first = sources[e.path][:sources[e.path].index(e.old)].count("\n") + 1
     return e.path, first + skip, first + len(old) - 1 - tail
+
+
+def find_file(finding: dict, sources: dict[str, str]) -> dict:
+    """An agent sometimes names the wrong file. If the text it changes is in exactly one other
+    file, that is the file it meant."""
+    edits = []
+    for e in finding["edits"]:
+        if e.path not in sources or sources[e.path].count(e.old) != 1:
+            hits = [p for p, s in sources.items() if not is_test_file(p) and s.count(e.old) == 1]
+            if len(hits) == 1 and e.old.strip():
+                e = Edit(hits[0], e.old, e.new)
+        edits.append(e)
+    return {**finding, "edits": edits}
+
+
+def near_files(finding: dict, sources: dict[str, str]) -> dict[str, str]:
+    """Files that may be the one an inexact edit meant: the named file, files with the same name,
+    and files holding its first changed line."""
+    out = {}
+    for e in finding["edits"]:
+        stem = PurePosixPath(e.path).stem.split(".")[0]
+        line = next((ln.strip() for ln in e.old.splitlines() if len(ln.strip()) > 8), "")
+        for p, s in sources.items():
+            if not is_test_file(p) and (p == e.path or PurePosixPath(p).stem.split(".")[0] == stem
+                                        or (line and line in s)):
+                out[p] = s
+    return dict(list(out.items())[:3])
 
 
 def group_findings(findings: list[dict], sources: dict[str, str]) -> tuple[list[list[dict]], int]:
@@ -1052,25 +1091,28 @@ class Workspaces:
 
         async def repair(f: dict) -> dict:
             """Ask once more for a fix whose edits are not in the code word for word."""
-            files = {e.path: sources[e.path] for e in f["edits"] if e.path in sources}
+            f = find_file(f, sources)
+            files = near_files(f, sources)
             if not files or locate(f, sources):
                 return f
             old = json.dumps({**{k: f[k] for k in ("title", "why", "severity", "test")},
                               "edits": [e.to_dict() for e in f["edits"]]}, ensure_ascii=False)
             user = build_prompt(files, {}, "", None, "Return this one finding again, corrected. "
-                                'An "old" text in it is not in the file exactly once. Copy it from '
-                                "the file character for character, and drop the finding if the bug "
+                                'An "old" text in it is not in the file exactly once, or the file '
+                                "is wrong. Use the file the code is really in, copy the text from "
+                                "it character for character, and drop the finding if the bug "
                                 f"is not really there.\n{old}", hints)
             try:
-                return next((g for g in await ask(user, f["agent"]) if locate(g, sources)), f)
+                again = [find_file(g, sources) for g in await ask(user, f["agent"])]
+                return next((g for g in again if locate(g, sources)), f)
             except Exception:  # noqa: BLE001
                 return f
 
         async def read_code() -> None:
             self._step(ws, "agents", f"0 of {asked} agents finished")
             await asyncio.gather(*(agent(i) for i in range(asked)))
-            findings[:MAX_REPAIRS] = await asyncio.gather(*(
-                repair(f) for f in sorted(findings, key=lambda f: bool(locate(f, sources)))[:MAX_REPAIRS]))
+            # Every fix whose edit is not in the code word for word goes back once; the others stay.
+            findings[:] = await asyncio.gather(*(repair(f) for f in findings))
             self._step(ws, "agents", done=True)
 
         async def explain_failures() -> None:
@@ -1143,7 +1185,7 @@ class Workspaces:
             await asyncio.gather(*jobs)
 
         def candidates(groups: list[list[dict]]) -> list[dict]:
-            return [f for g in groups[:MAX_GROUPS] for f in g[:MAX_TRIES]]
+            return [f for g in groups for f in g[:MAX_TRIES]]
 
         extra: list[dict] = []
         preparing = asyncio.create_task(prepare())
@@ -1168,14 +1210,24 @@ class Workspaces:
             result["complete"] = False  # the next check starts over, with tests
 
         groups, result["rejected"] = group_findings(findings, sources)
-        self._step(ws, "verify", f"testing {len(groups[:MAX_GROUPS])} possible fixes together")
+        placed = {id(f) for g in groups for f in g}
+        # Every idea that does not make it, and why, so anyone can judge how good the review was.
+        thrown = [{"title": f["title"], "line": f.get("line", 0),
+                   "path": f.get("path") or (f["edits"][0].path if f["edits"] else ""),
+                   "reason": "its change does not match the code"}
+                  for f in findings if id(f) not in placed]
+        why_out: dict[int, str] = {}
+        self._step(ws, "verify", f"testing {len(groups)} possible fixes together")
         self._live(ws, suspects=[{k: g[0][k] for k in ("title", "path", "line")}
-                                 for g in groups[:MAX_GROUPS]])
+                                 for g in groups])
 
         picked = candidates(groups)
         await before_tests([f for f in picked if "before" not in f])
         # Only fixes whose test notices the bug, or that have none, are worth trying.
-        tries = [[f for f in g[:MAX_TRIES] if f["before"] != "pass"] for g in groups[:MAX_GROUPS]]
+        tries = [[f for f in g[:MAX_TRIES] if f["before"] != "pass"] for g in groups]
+        for n, g in enumerate(tries):
+            if not g:
+                why_out[n] = "its test passed on the code as it is, so it showed no bug"
 
         async def edited_copy(f: dict) -> Path | None:
             root = await make_copy(f"fix-{uuid.uuid4().hex[:8]}")
@@ -1251,10 +1303,17 @@ class Workspaces:
         async def try_round(fixes: list[dict]) -> list[dict]:
             copies = await asyncio.gather(*(edited_copy(f) for f in fixes))
             alive = [(f, root) for f, root in zip(fixes, copies) if root]
-            # The project's tests run on all these fixes together while each one's own test runs.
-            harmless, *after = await asyncio.gather(
-                all_harmless([f for f, _ in alive]), *(after_test(f, root) for f, root in alive))
+            for f, root in zip(fixes, copies):
+                if not root:
+                    why_out[f["group"]] = "the fix could not be applied to the code"
+            # Own tests first, without the whole suite slowing them down; then the project's
+            # tests once, on all the fixes that are left.
+            after = await asyncio.gather(*(after_test(f, root) for f, root in alive))
+            for (f, _), a in zip(alive, after):
+                if a == "fail":
+                    why_out[f["group"]] = "its own test still failed with the fix"
             alive = [(f, root, f["before"], a) for (f, root), a in zip(alive, after) if a != "fail"]
+            harmless = await all_harmless([f for f, *_ in alive])
             return await asyncio.gather(*(decide(*x, harmless) for x in alive))
 
         # For each bug: the first fix a test backs, else the first that does no harm.
@@ -1266,6 +1325,8 @@ class Workspaces:
                 break
             for res in await try_round(fixes):
                 n = res.pop("group")
+                if res["status"] == "rejected":
+                    why_out[n] = res["proof"]
                 if res["status"] in ("proven", "tested"):
                     best[n] = res
                     open_groups.pop(n)
@@ -1276,8 +1337,36 @@ class Workspaces:
             **{k: best[n][k] for k in ("title", "why", "severity", "path", "line", "diff",
                                        "test", "status", "proof")},
             "untested": best[n].get("untested", False),
-            "votes": len({f["agent"] for f in g})} for n, g in enumerate(groups[:MAX_GROUPS])]
+            "votes": len({f["agent"] for f in g})} for n, g in enumerate(groups)]
+        async def second_opinion(n: int, f: dict) -> None:
+            """A failing project test is proof enough; anything less gets a second agent."""
+            if f["status"] == "proven":
+                return
+            user = build_prompt({f["path"]: sources[f["path"]][:SOURCE_BUDGET]},
+                                next((c for b, c in zip(batches, contexts) if f["path"] in b), {}),
+                                "", None,
+                                f"Claimed bug: {f['title']}\nCause given: {f['why']}\n"
+                                f"Proposed fix:\n```diff\n{f['diff']}\n```\n"
+                                f"Its test:\n```\n{f['test']}\n```", hints)
+            try:
+                answer = parse_verdict(await self.llm.complete_json(
+                    self.model, SECOND_PATH.read_text(encoding="utf-8"), user))
+            except Exception:  # noqa: BLE001 - no answer is no reason to drop a tested fix
+                return
+            if answer.get("real") is False:
+                why_out[n] = f"a second agent found no bug: {str(answer.get('reason', ''))[:300]}"
+                settled[n] = None
+            elif answer.get("real") is True:
+                f["proof"] += ". A second agent read the code and agrees"
+
+        if settings.DOUBLE_CHECK:
+            self._step(ws, "verify", "a second agent reads each bug")
+            await asyncio.gather(*(second_opinion(n, f) for n, f in enumerate(settled) if f))
         kept = [s for s in settled if s]
         result["rejected"] += len(settled) - len(kept)
+        thrown += [{"title": g[0]["title"], "path": g[0]["path"], "line": g[0]["line"],
+                    "reason": why_out.get(n, "no fix held up")}
+                   for n, g in enumerate(groups) if not settled[n]]
+        result["thrown_out"] = thrown
         result["findings"] = sorted(kept, key=lambda s: ("proven", "tested", "suggested").index(s["status"]))
         return done()

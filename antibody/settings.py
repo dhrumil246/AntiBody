@@ -28,6 +28,8 @@ def number(name: str, default: int, least: int = 1) -> int:
 FAST_MODEL = text("ANTIBODY_FAST_MODEL", "nexus")
 SLOW_MODEL = text("ANTIBODY_SLOW_MODEL", "firerouter")
 AGENTS = number("ANTIBODY_SWARM_N", 8)
+# A second agent reads each bug that passed testing and drops the ones it can't back up.
+DOUBLE_CHECK = number("ANTIBODY_DOUBLE_CHECK", 1, 0) > 0
 AI_URL = text("ANTIBODY_AI_URL", "https://api.fireworks.ai/inference/v1")
 AI_NAME = text("ANTIBODY_AI_NAME", "Fireworks AI")
 MAX_TOKENS = number("ANTIBODY_MAX_TOKENS", 4096)
@@ -49,9 +51,10 @@ GATES_AT_ONCE = number("ANTIBODY_GATES_AT_ONCE", 3)
 PART_SIZE = number("ANTIBODY_PART_SIZE", 30_000, 1000)
 MAX_PARTS = number("ANTIBODY_MAX_PARTS", 20)
 MAX_FILE_SIZE = number("ANTIBODY_MAX_FILE_SIZE", 120_000, 1000)
-MAX_BUGS = number("ANTIBODY_MAX_BUGS", 8)
 FIXES_PER_BUG = number("ANTIBODY_FIXES_PER_BUG", 3)
 TESTS_AT_ONCE = number("ANTIBODY_TESTS_AT_ONCE", min(6, max(2, (os.cpu_count() or 4) // 2)))
+# Each test an agent wrote may take this long; a busy machine makes timers slow.
+AGENT_TEST_S = number("ANTIBODY_AGENT_TEST_SECONDS", 30)
 TEST_S = number("ANTIBODY_TEST_SECONDS", 300)
 INSTALL_S = number("ANTIBODY_INSTALL_SECONDS", 600)
 RECENT_COMMITS = number("ANTIBODY_RECENT_COMMITS", 5)

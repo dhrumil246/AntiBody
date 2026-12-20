@@ -356,6 +356,22 @@ function Details({ r, notes }) {
           </ul>
         </section>
       )}
+      {r.thrown_out?.length > 0 && (
+        <section>
+          <h3 className={heading}>Ideas thrown out ({r.thrown_out.length})</h3>
+          <p className="mt-1 text-xs text-mute">An agent thought these were bugs, but the fix did not hold up.</p>
+          <ul className="mt-2 flex max-h-72 flex-col gap-2 overflow-y-auto text-[13px]" data-lenis-prevent>
+            {r.thrown_out.map((t, i) => (
+              <li key={i} className="break-words">
+                <span className="text-ink">{t.title}</span>
+                <span className="block font-mono text-xs text-mute">
+                  {t.path}:{t.line}, {t.reason}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {r.commits.length > 0 && (
         <section>
           <h3 className={heading}>{r.last_commits ? 'Commits checked' : r.base ? 'New commits' : 'Latest commits'}</h3>
@@ -387,7 +403,7 @@ export function Result({ r, ws, onPull }) {
   const tabs = [
     r.findings.length > 0 && ['bugs', `Bugs (${r.findings.length})`],
     r.map?.files.length > 0 && ['map', 'Project map'],
-    (notes.more.length > 0 || r.commits.length > 0 || r.tests?.output) && ['details', 'Details'],
+    (notes.more.length > 0 || r.commits.length > 0 || r.tests?.output || r.thrown_out?.length) && ['details', 'Details'],
   ].filter(Boolean)
   const [tab, setTab] = useState('')
   const [open, setOpen] = useState('')

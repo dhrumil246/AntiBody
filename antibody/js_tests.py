@@ -145,18 +145,21 @@ def test_env(workers: int) -> dict[str, str]:
 def command(runner: str, report: str, node_tests: list[str], targets: list[str],
             workers: int = 2) -> list[str]:
     """Arguments for `node`, run from the package's folder."""
+    # Targets are tests an agent wrote. They get more time, as a busy machine runs timers late.
+    ms = str(settings.AGENT_TEST_S * 1000)
+    slow = [f"--test-timeout={ms}", f"--testTimeout={ms}"] if targets else []
     if runner == "node":
-        return ["--test", f"--test-concurrency={workers}",
+        return ["--test", f"--test-concurrency={workers}", *slow[:1],
                 "--test-reporter=junit", f"--test-reporter-destination={report}",
                 "--test-reporter=spec", "--test-reporter-destination=stdout",
                 *(targets or node_tests)]
     if runner == "vitest":
         skip = [] if targets else [x for f in node_tests for x in ("--exclude", f)]
         return [ENTRY["vitest"], "run", "--reporter=default", "--reporter=junit",
-                f"--outputFile.junit={report}", *skip, *targets]
+                f"--outputFile.junit={report}", *skip, *slow[1:], *targets]
     return [ENTRY[runner], *(["test"] if runner == "react-scripts" else []), "--ci",
             "--watchAll=false", f"--maxWorkers={workers}", "--passWithNoTests", "--json",
-            f"--outputFile={report}", *(["--runTestsByPath", *targets] if targets else [])]
+            f"--outputFile={report}", *slow[1:], *(["--runTestsByPath", *targets] if targets else [])]
 
 
 def read_report(data: bytes, runner: str, roots: list[str]) -> dict[str, str] | None:

@@ -8,6 +8,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from antibody import settings
 from antibody.llm import FakeLLM
 from antibody.workspace_api import build_router
 from antibody.workspaces import (WorkspaceError, Workspaces, group_findings,
@@ -98,7 +99,7 @@ def test_bad_fixes_are_not_shown(tmp_path, origin):
     replies = [_reply(_finding(new="    return 99")),  # breaks the project's test
                _reply(_finding(test=PROJECT_TEST)),  # its test passes without the fix
                _reply(_finding(path="test_calc.py", old="== 0", new="== 1")),  # edits a test
-               _reply(_finding(path="../../evil.py"))]
+               _reply(_finding(path="../../evil.py", old="import os"))]
     ws = asyncio.run(_check(_spaces(tmp_path, origin, replies, n=4)))
     assert ws["result"]["findings"] == []
     assert ws["result"]["rejected"] == 3  # the first two are about the same line
@@ -152,6 +153,26 @@ def test_only_the_last_commits(tmp_path, origin):
     asyncio.run(go())
 
 
+def test_a_second_agent_can_drop_a_tested_bug(tmp_path, origin):
+    no = '{"real": false, "reason": "the code already checks this"}'
+    ws = asyncio.run(_check(_spaces(tmp_path, origin, [_reply(_finding()), no])))
+    assert ws["result"]["findings"] == []
+    assert "already checks this" in ws["result"]["thrown_out"][0]["reason"]
+    yes = '{"real": true, "reason": "it is"}'
+    ws = asyncio.run(_check(_spaces(tmp_path / "2", origin, [_reply(_finding()), yes])))
+    assert "second agent" in ws["result"]["findings"][0]["proof"]
+
+
+def test_a_fix_in_the_wrong_file_is_moved_to_the_right_one():
+    from antibody.types import Edit
+    from antibody.workspaces import find_file
+    sources = {"calc.py": "def total(p):\n    return sum(p[1:])\n", "other.py": "x = 1\n"}
+    f = find_file({"edits": [Edit("lib/calc.py", "sum(p[1:])", "sum(p)")]}, sources)
+    assert f["edits"][0].path == "calc.py"
+    f = find_file({"edits": [Edit("lib/calc.py", "nowhere", "x")]}, sources)
+    assert f["edits"][0].path == "lib/calc.py"
+
+
 def test_a_bug_stays_until_its_file_changes(tmp_path, origin):
     async def go():
         # One agent per check: finds the bug, then misses it twice, then reads the fixed file.
@@ -193,7 +214,8 @@ def test_agents_read_while_the_project_is_prepared(tmp_path, origin):
     assert r["untested"] == "" and [f["status"] for f in r["findings"]] == ["tested"]
 
 
-def test_an_inexact_fix_goes_back_once(tmp_path, origin):
+def test_an_inexact_fix_goes_back_once(tmp_path, origin, monkeypatch):
+    monkeypatch.setattr(settings, "DOUBLE_CHECK", False)  # counts calls to the model
     async def go():
         spaces = _spaces(tmp_path, origin, [_reply(_finding(old="    return sum(price[1:])")),
                                             _reply(_finding())])
@@ -216,7 +238,8 @@ def test_failing_tests_get_their_own_agents(tmp_path, origin):
     assert "Failing tests" not in calls[0]["user"] and "test_calc.py::test_total" in calls[1]["user"]
 
 
-def test_code_is_still_read_when_nothing_can_be_tested(tmp_path, origin):
+def test_code_is_still_read_when_nothing_can_be_tested(tmp_path, origin, monkeypatch):
+    monkeypatch.setattr(settings, "DOUBLE_CHECK", False)  # counts calls to the model
     async def go():
         spaces = _spaces(tmp_path, origin, [_reply(_finding()), _reply(_finding()), _reply()])
         works = spaces._setup

@@ -1,0 +1,327 @@
+{
+  "incident": {
+    "id": "inc-1797795119842-2ce216",
+    "deploy_id": "gift_cards-0e5000ef",
+    "detected_at": 1797795119.8426795,
+    "samples": [
+      {
+        "journey": "bad_qty",
+        "method": "POST",
+        "path": "/cart/136295/items",
+        "body": {
+          "product_id": 4,
+          "qty": 0
+        },
+        "status": 404,
+        "response": "{\"detail\":\"cart not found\"}",
+        "invariant": "status",
+        "ok": false,
+        "detail": "qty=0 must be rejected",
+        "seed": 1467777540
+      },
+      {
+        "journey": "checkout",
+        "method": "POST",
+        "path": "/cart/1/checkout",
+        "body": null,
+        "status": 200,
+        "response": "{\"order_id\":1,\"total_cents\":3238}",
+        "invariant": "order_total",
+        "ok": false,
+        "detail": "expected 3240",
+        "seed": 1271734365
+      }
+    ],
+    "log_tail": "ERROR:    [Errno 10048] error while attempting to bind on address ('127.0.0.1', 8101): [winerror 10048] only one usage of each socket address (protocol/network address/port) is normally permitted"
+  },
+  "deploy": {
+    "id": "gift_cards-0e5000ef",
+    "feature": "gift_cards",
+    "feature_edits": [
+      {
+        "path": "shop/app.py",
+        "old": "    # @anchor:cart_total\n    tax_cents = pricing.tax(sub - disc)\n    tot = pricing.total(sub, disc, tax_cents)\n",
+        "new": "    # @anchor:cart_total\n    gift_cents = min(_GIFT_APPLIED.get(cart_id, 0), sub - disc)\n    tax_cents = pricing.tax(sub - disc - gift_cents)\n    tot = max(0, pricing.total(sub, disc, tax_cents) - gift_cents)\n"
+      },
+      {
+        "path": "shop/app.py",
+        "old": "# @anchor:routes",
+        "new": "_GIFT_APPLIED: dict[int, int] = {}\nGIFT_CODES = {\"GIFT10\": 1000, \"GIFT50\": 5000}\n\n\n@app.post(\"/cart/{cart_id}/gift-card\")\ndef apply_gift_card(cart_id: int, body: dict):\n    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)\n    code = body.get(\"code\")\n    if code not in GIFT_CODES:\n        conn.close()\n        raise HTTPException(status_code=404, detail=\"unknown gift card\")\n    _GIFT_APPLIED[cart_id] = GIFT_CODES[code]\n    view = cart_view(conn, cart_id)\n    conn.close()\n    return view\n\n# @anchor:routes"
+      }
+    ],
+    "mutant": {
+      "path": "shop/pricing.py",
+      "line": 16,
+      "operator": "off_by_one",
+      "before": "    return (amount * 8 + 50) // 100\n",
+      "after": "    return (amount * 8 + 50) // 101\n",
+      "edit": {
+        "path": "shop/pricing.py",
+        "old": "    return (amount * 8 + 50) // 100\n",
+        "new": "    return (amount * 8 + 50) // 101\n"
+      },
+      "planted": false
+    },
+    "version_dir": "runs\\tmp\\versions\\inject-gift_cards-0e5000ef-1"
+  },
+  "winner": {
+    "agent": "agent-1",
+    "model": "nexus",
+    "edits": [
+      {
+        "path": "shop/app.py",
+        "old": "    _cart_or_404(conn, cart_id)\n    prod = conn.execute(",
+        "new": "    _cart_or_404(conn, cart_id)\n    if item.qty < 1:\n        conn.close()\n        raise HTTPException(status_code=400, detail=\"invalid qty\")\n    prod = conn.execute("
+      },
+      {
+        "path": "shop/pricing.py",
+        "old": "    return (amount * 8 + 50) // 101",
+        "new": "    return (amount * 8 + 50) // 100"
+      }
+    ],
+    "started": 1797795121.467919,
+    "finished": 1797795128.8445296,
+    "tokens": 143,
+    "error": null
+  },
+  "candidates": [
+    {
+      "agent": "agent-1",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    _cart_or_404(conn, cart_id)\n    prod = conn.execute(",
+          "new": "    _cart_or_404(conn, cart_id)\n    if item.qty < 1:\n        conn.close()\n        raise HTTPException(status_code=400, detail=\"invalid qty\")\n    prod = conn.execute("
+        },
+        {
+          "path": "shop/pricing.py",
+          "old": "    return (amount * 8 + 50) // 101",
+          "new": "    return (amount * 8 + 50) // 100"
+        }
+      ],
+      "started": 1797795121.467919,
+      "finished": 1797795128.8445296,
+      "tokens": 143,
+      "error": null
+    },
+    {
+      "agent": "agent-3",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    _cart_or_404(conn, cart_id)\n    prod = conn.execute(\n        \"SELECT id, price_cents, stock FROM products WHERE id = ?\", (item.product_id,)\n    ).fetchone()",
+          "new": "    _cart_or_404(conn, cart_id)\n    if item.qty < 1:\n        conn.close()\n        raise HTTPException(status_code=400, detail=\"invalid qty\")\n    prod = conn.execute(\n        \"SELECT id, price_cents, stock FROM products WHERE id = ?\", (item.product_id,)\n    ).fetchone()"
+        }
+      ],
+      "started": 1797795126.7826843,
+      "finished": 1797795129.1596296,
+      "tokens": 157,
+      "error": null
+    },
+    {
+      "agent": "agent-4",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    _cart_or_404(conn, cart_id)\n    prod = conn.execute(\n        \"SELECT id, price_cents, stock FROM products WHERE id = ?\", (item.product_id,)\n    ).fetchone()",
+          "new": "    _cart_or_404(conn, cart_id)\n    if item.qty < 1:\n        conn.close()\n        raise HTTPException(status_code=400, detail=\"invalid qty\")\n    prod = conn.execute(\n        \"SELECT id, price_cents, stock FROM products WHERE id = ?\", (item.product_id,)\n    ).fetchone()"
+        }
+      ],
+      "started": 1797795126.7956634,
+      "finished": 1797795129.485399,
+      "tokens": 157,
+      "error": null
+    },
+    {
+      "agent": "agent-5",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    _cart_or_404(conn, cart_id)\n    prod = conn.execute(",
+          "new": "    _cart_or_404(conn, cart_id)\n    if item.qty < 1:\n        conn.close()\n        raise HTTPException(status_code=400, detail=\"invalid qty\")\n    prod = conn.execute("
+        },
+        {
+          "path": "shop/app.py",
+          "old": "    return (amount * 8 + 50) // 101",
+          "new": "    return (amount * 8 + 50) // 100"
+        }
+      ],
+      "started": 1797795126.8083324,
+      "finished": 1797795129.4960241,
+      "tokens": 142,
+      "error": null
+    },
+    {
+      "agent": "agent-2",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    _cart_or_404(conn, cart_id)\n    prod = conn.execute(",
+          "new": "    if item.qty < 1:\n        conn.close()\n        raise HTTPException(status_code=400, detail=\"invalid qty\")\n    _cart_or_404(conn, cart_id)\n    prod = conn.execute("
+        },
+        {
+          "path": "shop/app.py",
+          "old": "    tax_cents = pricing.tax(sub - disc - gift_cents)\n    tot = max(0, pricing.total(sub, disc, tax_cents) - gift_cents)",
+          "new": "    tax_cents = pricing.tax(sub - disc)\n    tot = max(0, pricing.total(sub, disc, tax_cents) - gift_cents)"
+        }
+      ],
+      "started": 1797795126.769754,
+      "finished": 1797795129.508117,
+      "tokens": 186,
+      "error": null
+    },
+    {
+      "agent": "agent-6",
+      "model": "nexus",
+      "edits": [
+        {
+          "path": "shop/app.py",
+          "old": "    conn = db.connect(db_path())\n    _cart_or_404(conn, cart_id)\n    prod = conn.execute(",
+          "new": "    conn = db.connect(db_path())\n    if item.qty < 1:\n        conn.close()\n        raise HTTPException(status_code=400, detail=\"invalid qty\")\n    _cart_or_404(conn, cart_id)\n    prod = conn.execute("
+        },
+        {
+          "path": "shop/app.py",
+          "old": "    tax_cents = pricing.tax(sub - disc - gift_cents)\n    tot = max(0, pricing.total(sub, disc, tax_cents) - gift_cents)",
+          "new": "    tax_cents = pricing.tax(sub - disc)\n    tot = max(0, pricing.total(sub, disc, tax_cents) - gift_cents)"
+        }
+      ],
+      "started": 1797795126.8270557,
+      "finished": 1797795129.6133912,
+      "tokens": 206,
+      "error": null
+    }
+  ],
+  "reports": [
+    {
+      "agent": "agent-3",
+      "gates": {
+        "V1": true,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V2": "1 failed, 2 passed in 2.17s",
+        "V3": "checkout:order_total",
+        "V4": "1 failed in 1.48s",
+        "V5": "1 failed, 1 passed in 1.79s"
+      },
+      "passed": false,
+      "ms": 16255,
+      "details": {
+        "V1": "edits applied \u00b7 app started"
+      }
+    },
+    {
+      "agent": "agent-5",
+      "gates": {
+        "V1": false,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V1": "old_not_found"
+      },
+      "passed": false,
+      "ms": 10,
+      "details": {}
+    },
+    {
+      "agent": "agent-4",
+      "gates": {
+        "V1": true,
+        "V2": false,
+        "V3": false,
+        "V4": false,
+        "V5": false
+      },
+      "reasons": {
+        "V2": "1 failed, 2 passed in 2.47s",
+        "V3": "checkout:order_total",
+        "V4": "1 failed in 2.13s",
+        "V5": "1 failed, 1 passed in 1.80s"
+      },
+      "passed": false,
+      "ms": 16660,
+      "details": {
+        "V1": "edits applied \u00b7 app started"
+      }
+    },
+    {
+      "agent": "agent-1",
+      "gates": {
+        "V1": true,
+        "V2": true,
+        "V3": true,
+        "V4": true,
+        "V5": true
+      },
+      "reasons": {},
+      "passed": true,
+      "ms": 17630,
+      "details": {
+        "V2": "6 passed in 2.99s",
+        "V3": "4 samples replayed clean",
+        "V4": "3 passed in 1.55s",
+        "V5": "6 passed in 3.02s",
+        "V1": "edits applied \u00b7 app started"
+      }
+    }
+  ],
+  "timings": {
+    "inject": 13864,
+    "detect": 14192,
+    "first_candidate": 23198,
+    "verified": 40883,
+    "swapped": 40883
+  },
+  "failed_requests": 0,
+  "total_requests": 1101,
+  "escalated": false,
+  "memory": [
+    {
+      "incident": "inc-1797531125158-923309",
+      "feature": "wishlist",
+      "operator": "delete_stmt",
+      "path": "shop/app.py",
+      "line": "9",
+      "agent": "agent-4",
+      "old": "pass\n\n\ndef db_path() -> str:",
+      "new": "DEFAULT_DB = str(Path(__file__).resolve().parent.parent / \"shop.db\")\n\n\ndef db_path() -> str:",
+      "kind": "similar"
+    },
+    {
+      "incident": "inc-1797531699970-bae0d1",
+      "feature": "wishlist",
+      "operator": "delete_stmt",
+      "path": "shop/app.py",
+      "line": "9",
+      "agent": "agent-7",
+      "old": "pass\n\n\ndef db_path() -> str:",
+      "new": "DEFAULT_DB = \"shop.db\"\n\n\ndef db_path() -> str:",
+      "kind": "similar"
+    },
+    {
+      "incident": "inc-1797531868024-7b1c3c",
+      "feature": "wishlist",
+      "operator": "status_code",
+      "path": "shop/app.py",
+      "line": "115",
+      "agent": "agent-6",
+      "old": "        raise HTTPException(status_code=200, detail=\"invalid qty\")",
+      "new": "        raise HTTPException(status_code=400, detail=\"invalid qty\")",
+      "kind": "similar"
+    }
+  ],
+  "models": [
+    "nexus"
+  ]
+}

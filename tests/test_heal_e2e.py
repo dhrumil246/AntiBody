@@ -73,8 +73,11 @@ def test_no_fix_rolls_back_and_marks_unhealed(tmp_path, monkeypatch):
 
 
 def test_backup_model_gets_one_try_when_the_swarm_fails(tmp_path, monkeypatch):
-    monkeypatch.setenv("BACKUP_API_KEY", "test")
-    monkeypatch.setenv("BACKUP_MODEL", "")  # left blank in .env: the default is used
+    from antibody import settings
+
+    monkeypatch.setattr(settings, "MODELS", "groq:first,cerebras:last")
+    monkeypatch.setenv("GROQ_API_KEY", "test")  # the fake model answers; nothing is sent
+    monkeypatch.setenv("CEREBRAS_API_KEY", "test")
     rng = random.Random(1)
     preview = asyncio.run(build_deploy(ROOT, rng.choice(list_features(ROOT / "deploys")), rng))
     edit = preview.mutant.edit
@@ -91,6 +94,6 @@ def test_backup_model_gets_one_try_when_the_swarm_fails(tmp_path, monkeypatch):
 
     res = asyncio.run(go())
     assert res.escalated and res.winner.agent == "escalation"
-    assert res.winner.model == "openai/gpt-oss-120b"
+    assert res.winner.model == "cerebras:last"
     assert [c["backup"] for c in llm.calls] == [False, False, True]
-    assert "backup model `openai/gpt-oss-120b`" in postmortem.render(res, "x")
+    assert "backup model `cerebras:last`" in postmortem.render(res, "x")

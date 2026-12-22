@@ -86,13 +86,13 @@ Requires Python 3.12 and [uv](https://docs.astral.sh/uv/). Works on macOS, Linux
 ```bash
 uv venv -p 3.12
 uv pip install -e '.[dev]'
-cp .env.example .env   # then fill in FIREWORKS_API_KEY
+cp .env.example .env   # then add at least one free AI key, GROQ_API_KEY for example
 python -m antibody up
 ```
 
 On Windows (PowerShell): `copy .env.example .env`, then run `.venv\Scripts\python -m antibody up`.
 
-Open http://localhost:8000, choose **Try the demo shop** and press **Break My App**. Without a Fireworks key the app still
+Open http://localhost:8000, choose **Try the demo shop** and press **Break My App**. Without any AI key the app still
 runs, but the swarm cannot write patches, so every break rolls back; the replays and
 `/?demo=1` need no key.
 
@@ -168,7 +168,7 @@ traffic generator ──► proxy :8100 ──► live app :8101 (base) / :8102 
 7. **Verifier** (`antibody/verify.py`): gates V1–V5, up to 3 candidates verified concurrently,
    first to pass wins.
 8. **Orchestrator** (`antibody/heal.py`): deploy, detect, swarm, verify, swap or roll back,
-   escalation to a backup model on Groq (when `BACKUP_API_KEY` is set), evidence log.
+   one more try on the last model of the chain when the swarm fails, evidence log.
 9. **Frontend** (`frontend/` React app, built to `antibody/static/`; API in `antibody/server.py`):
    landing page (Lenis smooth scroll), live Incident Theater (code surgery, 3D immune scene,
    traffic pulse, customer phone, swarm lanes, V1–V5 gates, hot-swap routing, outcome,
@@ -202,13 +202,13 @@ deploy pipeline. The demo shop is Python only; workspaces read every language (b
 
 ## How a workspace checks your code
 
-Steps 2 and 3 run at the same time, and every model call goes to `nexus`.
+Steps 2 and 3 run at the same time, and every model call goes through the chain of free models (below).
 
 1. Plain code gets the new commits, draws the diagram and splits the changed files into small parts.
-2. Nexus agents (eight or more) read all parts at once, each part at least twice, and suggest bugs
+2. Agents (eight or more) read all parts at once, each part at least twice, and suggest bugs
    with a fix and a small test. A reply that starts as prose or stalls is dropped and asked again.
-   A fix that does not match the code word for word goes back to nexus once.
-3. Meanwhile the packages are installed and the project's own tests run. If some fail, more nexus
+   A fix that does not match the code word for word goes back to a model once.
+3. Meanwhile the packages are installed and the project's own tests run. If some fail, more
    agents look for the cause.
 4. Fixes are tried together, each on a separate copy. Its test must not pass before the fix, and the
    project's own tests must not get worse, or the fix is thrown out.
@@ -227,14 +227,19 @@ packages and generated code.
 
 ## Models
 
-The Fireworks key used is scoped to the Nexus router aliases:
+Every AI call goes through a chain of models on free services, set in `ANTIBODY_MODELS` as
+`service:model` (`antibody/llm.py`). Built in: Groq, Cerebras, Google Gemini, OpenRouter, Mistral,
+GitHub Models, Fireworks and Ollama on your own PC; any other OpenAI-compatible service works with
+`NAME_BASE_URL` and `NAME_API_KEY`. Only services with a key in `.env` are used.
 
-- swarm (fast): `nexus` → served as `deepseek-v4p1-flash-1214-ultrafast`
-- comparison (standard): `firerouter` → served as `deepseek-v4p1-flash-1214`
-- escalation (optional): `openai/gpt-oss-120b` on Groq, or any OpenAI-compatible service
+- Calls made at the same time start at different models, so eight agents spread over every service.
+- A model that is busy waits as long as the service asks (30 s if it doesn't say); one whose free
+  quota for the day is used up, or whose key is refused, rests for an hour. The next model answers.
+- When the swarm fails, the last model in the chain gets one more try on its own.
+- `python -m antibody models` lists the chain and the missing keys without making any calls.
 
-The ultra-fast model reasons by default; the client sends `thinking: {"type": "disabled"}` for
-swarm calls (see `runs/spike.md`).
+Until December 2026 the agents ran on Fireworks' `nexus` alias; the speed numbers above come from
+that time.
 
 ## How Nexus was used
 

@@ -502,7 +502,7 @@ class Workspaces:
         return f"https://github.com/{repo}.git"
 
     def has_key(self) -> bool:
-        return self.llm is not llm_mod or bool(os.environ.get("FIREWORKS_API_KEY"))
+        return self.llm is not llm_mod or llm_mod.ready()
 
     # storage
     async def _dir(self, ws_id: str) -> Path:
@@ -1159,8 +1159,8 @@ class Workspaces:
         if not self.has_key():
             await prepare()
             result["complete"] = False
-            return done("The agents need FIREWORKS_API_KEY in .env, so only the project's own "
-                        "tests ran.")
+            return done("The agents need a key for at least one AI service in .env, so only the "
+                        "project's own tests ran.")
         if not any(not is_test_file(f) for f in sources) or not batches:
             await prepare()
             return done("Only test files changed, so there was nothing to review.")
@@ -1183,20 +1183,27 @@ class Workspaces:
             race["agents"].append(slot)
             return slot
 
-        def raced(slot: dict, state: str, found: int = 0) -> None:
-            slot.update(state=state, found=found, seconds=round(time.time() - slot["started"], 1))
+        def raced(slot: dict, state: str, found: int = 0, model: str = "") -> None:
+            slot.update(state=state, found=found, seconds=round(time.time() - slot["started"], 1),
+                        model=model)
 
-        async def ask(user: str, agent: int) -> list[dict]:
+        used: list[str] = []  # the models that answered, in the order they first did
+        answered_by = getattr(self.llm, "answered_by", lambda: "")
+
+        async def ask(user: str, agent: int) -> tuple[list[dict], str]:
             for left in reversed(range(AGENT_TRIES)):
                 try:
                     text = await self.llm.complete_json(self.model, system, user)
-                    return [{**f, "agent": agent} for f in parse_findings(text)]
+                    model = answered_by()
+                    if model and model not in used:
+                        used.append(model)
+                    return [{**f, "agent": agent} for f in parse_findings(text)], model
                 except Exception as e:  # noqa: BLE001 - timeout, 429, network, bad reply
                     if not left:
                         raise
                     if not isinstance(e, ValueError):
                         await asyncio.sleep(1.0 * (AGENT_TRIES - left))
-            return []
+            return [], ""
 
         async def agent(i: int) -> None:
             nonlocal finished
@@ -1205,9 +1212,9 @@ class Workspaces:
                                 " ".join(FOCUS[turn % len(FOCUS)::passes]), hints)
             slot = racer(batches[part], ", ".join(FOCUS_NAMES[turn % len(FOCUS)::passes]))
             try:
-                found = await ask(user, i)
+                found, model = await ask(user, i)
                 findings.extend(found)
-                raced(slot, "done", len(found))
+                raced(slot, "done", len(found), model)
             except Exception as e:  # noqa: BLE001
                 kind = "" if isinstance(e, ValueError) else f"{type(e).__name__}: "
                 errors.append(f"{kind}{str(e)[:200]}")
@@ -1229,7 +1236,7 @@ class Workspaces:
                                 "it character for character, and drop the finding if the bug "
                                 f"is not really there.\n{old}", hints)
             try:
-                again = [find_file(g, sources) for g in await ask(user, f["agent"])]
+                again = [find_file(g, sources) for g in (await ask(user, f["agent"]))[0]]
                 return next((g for g in again if locate(g, sources)), f)
             except Exception:  # noqa: BLE001
                 return f
@@ -1256,11 +1263,11 @@ class Workspaces:
                                     result["tests"], TEST_FOCUS, hints)
                 slot = racer(batches[part], "failing tests")
                 try:
-                    found = await ask(user, asked + i)
+                    found, model = await ask(user, asked + i)
                 except Exception:
                     raced(slot, "failed")
                     raise
-                raced(slot, "done", len(found))
+                raced(slot, "done", len(found), model)
                 for f in found:
                     extra.append(await repair(f))
 
@@ -1334,7 +1341,7 @@ class Workspaces:
             early.append(explain_failures())
         await asyncio.gather(*early)
         findings += extra
-        result["agents"] = {"asked": asked, "failed": len(errors), "model": self.model,
+        result["agents"] = {"asked": asked, "failed": len(errors), "model": ", ".join(used) or self.model,
                             "error": errors[0] if errors else ""}
         if len(errors) == asked:
             result["complete"] = False

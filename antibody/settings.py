@@ -25,13 +25,17 @@ def number(name: str, default: int, least: int = 1) -> int:
 
 
 # AI models
-FAST_MODEL = text("ANTIBODY_FAST_MODEL", "nexus")
-SLOW_MODEL = text("ANTIBODY_SLOW_MODEL", "firerouter")
+# The chain of models every AI call goes through, in order, as service:model. A model that runs out
+# of its free quota rests and the next one answers. Services without a key in .env are left out.
+MODELS = text("ANTIBODY_MODELS", ",".join([
+    "groq:openai/gpt-oss-120b", "cerebras:gpt-oss-120b", "gemini:gemini-2.5-flash",
+    "openrouter:openai/gpt-oss-120b:free", "groq:llama-3.3-70b-versatile",
+    "mistral:mistral-small-latest", "github:openai/gpt-4.1-mini", "groq:openai/gpt-oss-20b"]))
+# When every model is resting, how long a call waits for one to be free again.
+CHAIN_WAIT_S = number("ANTIBODY_CHAIN_WAIT_SECONDS", 60, 0)
 AGENTS = number("ANTIBODY_SWARM_N", 8)
 # A second agent reads each bug that passed testing and drops the ones it can't back up.
 DOUBLE_CHECK = number("ANTIBODY_DOUBLE_CHECK", 1, 0) > 0
-AI_URL = text("ANTIBODY_AI_URL", "https://api.fireworks.ai/inference/v1")
-AI_NAME = text("ANTIBODY_AI_NAME", "Fireworks AI")
 MAX_TOKENS = number("ANTIBODY_MAX_TOKENS", 4096)
 AGENT_TRIES = number("ANTIBODY_AGENT_TRIES", 4)
 FIRST_WORD_S = number("ANTIBODY_FIRST_WORD_SECONDS", 8)

@@ -31,7 +31,8 @@ smaller one that includes private code. The sign-in page tells visitors this.
 Put these in `.env` on the server and keep that file readable by the service user only:
 
 ```
-FIREWORKS_API_KEY=...
+GROQ_API_KEY=...
+GEMINI_API_KEY=...
 GITHUB_CLIENT_ID=...
 GITHUB_CLIENT_SECRET=...
 ANTIBODY_PUBLIC_URL=https://antibody.example.com
@@ -39,7 +40,7 @@ ANTIBODY_ALLOWED_USERS=first-user,second-user
 ```
 
 Leave `ANTIBODY_ALLOWED_USERS` empty to let anyone with a GitHub account in. Every check then uses
-your AI key, so each account gets 20 checks a day; set a spending limit at Fireworks too. Leave
+your AI keys, so each account gets 20 checks a day. Leave
 `ANTIBODY_PR_REPO` empty unless visitors may add commits to that repo by pressing Break My App.
 
 ## 3. Start it

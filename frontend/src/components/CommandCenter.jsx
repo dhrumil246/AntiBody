@@ -147,8 +147,8 @@ export default function CommandCenter({ incidents = [], onHome, onReplays, onPla
           </div>
           {noKey && (
             <p className="mt-4 max-w-lg text-xs leading-relaxed text-warn">
-              No FIREWORKS_API_KEY is set, so the swarm cannot write patches and every break will
-              roll back. Add the key to .env, or open Replays to watch saved heals offline.
+              No AI key is set, so the swarm cannot write patches and every break will roll back. Add a
+              free key to .env (GROQ_API_KEY, for example), or open Replays to watch saved heals offline.
             </p>
           )}
         </div>

@@ -12,7 +12,7 @@ from fastapi.responses import (FileResponse, HTMLResponse, JSONResponse, PlainTe
                                StreamingResponse)
 from fastapi.staticfiles import StaticFiles
 
-from antibody import evidence, plant, postmortem, settings
+from antibody import evidence, llm, plant, postmortem, settings
 from antibody.edits import EditError
 from antibody.inject import NoVisibleMutant, build_planted_deploy, list_features, load_feature
 from antibody.pr import load_record
@@ -193,8 +193,8 @@ def create_app(antibody, incidents_dir: Path | None = None, base: Path | None = 
         return {
             "model": antibody.model,
             "agents": antibody.n,
-            "slow_model": settings.SLOW_MODEL,
-            "ai_name": settings.AI_NAME,
+            "models": [m.name for m in llm.chain()],
+            "ai_name": " and ".join(llm.services()) or "an AI service",
             "gates": len(GATES),
             "gates_at_once": settings.GATES_AT_ONCE,
             "journeys": len(JOURNEYS),
@@ -207,7 +207,7 @@ def create_app(antibody, incidents_dir: Path | None = None, base: Path | None = 
             "languages": {"tested": TESTED_WITH, "read": READ_ONLY},
             "hosted": auth is not None,
             "login": session.login if session else None,
-            "has_model_key": bool(os.environ.get("FIREWORKS_API_KEY")),
+            "has_model_key": llm.ready(),
             "pr_repo": antibody.pr.repo if antibody.pr is not None else None,
             "features": [{"feature": f, "title": load_feature(f, base_dir / "deploys")[0]}
                          for f in list_features(base_dir / "deploys")],

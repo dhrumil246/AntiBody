@@ -7,25 +7,20 @@ from pathlib import Path
 
 from antibody import settings
 
-
-BASE_URL = settings.AI_URL
+# The label the agents carry. Every call goes through the chain in ANTIBODY_MODELS.
+CHAIN = "chain"
 PROMPT = (
     "Write a concise Python function that validates a shopping cart, explaining each "
     "business rule it enforces. Keep going until you have written about 400 tokens."
 )
 
 
-async def _one(client, model: str, idx: int) -> dict:
+async def _one(model: str, idx: int) -> dict:
+    from antibody import llm
+
     t0 = time.perf_counter()
     try:
-        r = await client.chat.completions.create(
-            model=model,
-            messages=[{"role": "user", "content": PROMPT}],
-            max_tokens=400,
-            temperature=0.2,
-        )
-        secs = time.perf_counter() - t0
-        toks = r.usage.completion_tokens if r.usage else 0
+        _, toks, secs = await llm.complete(model, "", PROMPT, timeout=60)
         return {"i": idx, "ok": True, "tokens": toks, "secs": secs,
                 "tok_s": toks / secs if secs else 0.0}
     except Exception as e:  # noqa: BLE001
@@ -35,15 +30,9 @@ async def _one(client, model: str, idx: int) -> dict:
 
 
 async def spike(model: str, n: int) -> dict:
-    from openai import AsyncOpenAI
-
-    key = os.environ.get("FIREWORKS_API_KEY")
-    if not key:
-        raise SystemExit("FIREWORKS_API_KEY is not set (put it in .env)")
-    client = AsyncOpenAI(base_url=BASE_URL, api_key=key, timeout=60)
-    single = await _one(client, model, 0)
+    single = await _one(model, 0)
     t0 = time.perf_counter()
-    conc = await asyncio.gather(*(_one(client, model, i) for i in range(1, n + 1)))
+    conc = await asyncio.gather(*(_one(model, i) for i in range(1, n + 1)))
     wall = time.perf_counter() - t0
     ok = [r for r in conc if r["ok"]]
     rate_limited = sum(1 for r in conc if not r["ok"] and r.get("status") == 429)
@@ -74,7 +63,7 @@ def _swarm_spike(n: int) -> None:
     )
     incident = Incident(id="spike", deploy_id="", detected_at=0.0, samples=[sample], log_tail="")
     source = {f"shop/{p.name}": p.read_text(encoding="utf-8") for p in sorted(Path("shop").glob("*.py"))}
-    model = settings.FAST_MODEL
+    model = CHAIN
 
     async def go():
         async for c in run_swarm(incident, source, model, n):
@@ -92,7 +81,7 @@ def _up() -> None:
     from antibody.heal import Antibody
     from antibody.server import create_app
 
-    model = settings.FAST_MODEL
+    model = CHAIN
     n = settings.AGENTS
     ab = Antibody(Path("."), model, n, pr_repo=os.environ.get("ANTIBODY_PR_REPO") or None)
 
@@ -127,11 +116,29 @@ def _replay(target: str) -> None:
     raise SystemExit(0 if all_match else 1)
 
 
+def _models() -> None:
+    from antibody import llm
+
+    used = {m.name for m in llm.chain()}
+    for entry in settings.MODELS.split(","):
+        service, _, model = (p.strip() for p in entry.strip().partition(":"))
+        if not service:
+            continue
+        name = f"{service}:{model}"
+        if name in used:
+            print(f"  ready    {name}")
+        else:
+            _, key_name = llm.SERVICES.get(service, ("", f"{service.upper()}_API_KEY"))
+            print(f"  no key   {name}   (set {key_name or service.upper() + '_BASE_URL'} in .env)")
+    print(f"\n{len(used)} model(s) ready. Calls start at a different one each time and move on "
+          "when one is busy or out of free quota.")
+
+
 def _bench(n: int, seed: int, models: str | None) -> None:
     from antibody import bench
 
     if not models:
-        models = f"{settings.FAST_MODEL},{settings.SLOW_MODEL}"
+        models = CHAIN
     md = asyncio.run(bench.run(n, seed, [m for m in models.split(",") if m]))
     print(md.read_text(encoding="utf-8"))
 
@@ -145,11 +152,13 @@ def main() -> None:
     bp = sub.add_parser("bench", help="run n seeded incidents per model and write the report")
     bp.add_argument("--n", type=int, default=30)
     bp.add_argument("--seed", type=int, default=1)
-    bp.add_argument("--models", default=None, help="comma-separated; default: fast and slow from env")
+    bp.add_argument("--models", default=None,
+                    help="comma-separated service:model names from the chain; default: the whole chain")
     pp = sub.add_parser("pr-setup", help="create the GitHub demo repo that receives fix PRs")
     pp.add_argument("repo", help="owner/name, e.g. you/antibody-demo-shop")
-    sp = sub.add_parser("spike", help="measure latency and tokens/s on Fireworks models")
-    sp.add_argument("--models", default=None, help="comma-separated; default: fast and slow from env")
+    sub.add_parser("models", help="list the models in the chain and which keys are missing (no AI calls)")
+    sp = sub.add_parser("spike", help="measure latency and tokens/s of each model in the chain")
+    sp.add_argument("--models", default=None, help="comma-separated service:model; default: every one")
     sp.add_argument("--n", type=int, default=settings.AGENTS)
     sp.add_argument("--swarm", action="store_true", help="run one live swarm on a hand-made incident")
     args = ap.parse_args()
@@ -166,14 +175,19 @@ def main() -> None:
 
         print(asyncio.run(setup_repo(args.repo, Path("."))))
         print(f"Add ANTIBODY_PR_REPO={args.repo} to .env, then run: python -m antibody up")
+    elif args.cmd == "models":
+        _models()
     elif args.cmd == "bench":
         _bench(args.n, args.seed, args.models)
     elif args.cmd == "spike":
         if args.swarm:
             _swarm_spike(args.n)
             return
-        models = args.models.split(",") if args.models else [
-            settings.FAST_MODEL, settings.SLOW_MODEL]
+        from antibody import llm
+
+        models = args.models.split(",") if args.models else [m.name for m in llm.chain()]
+        if not models:
+            raise SystemExit("No model in ANTIBODY_MODELS has a key in .env")
         for m in models:
             asyncio.run(spike(m, args.n))
 

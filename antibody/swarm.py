@@ -76,6 +76,7 @@ async def _run_agent(idx: int, strategy: str, incident: Incident, source: dict[s
     tokens = 0
     try:
         text, tokens, _ = await llm.complete(model, system, user, timeout=20.0)
+        model = getattr(llm, "answered_by", lambda: "")() or model
         edits = parse_edits(text)
         return Candidate(agent=name, model=model, edits=edits, started=started,
                          finished=time.time(), tokens=tokens, error=None)

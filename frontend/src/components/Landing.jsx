@@ -9,7 +9,7 @@ import { capital, clearestFinding, count, diffSides, listOf, useSite } from '../
 const steps = (config) => [
   ['Choose a repo', 'Antibody makes its own copy. Your GitHub repo stays as it is.'],
   [
-    `${capital(config?.model || 'AI')} agents read the code`,
+    'Agents read the code',
     `${capital(count(config?.agents, 'agent'))} or more work at the same time. Each looks for different kinds of mistakes, and writes a fix with a small test.`,
   ],
   ['Meanwhile, your own tests run', 'They show what works before anything changes.'],
@@ -156,7 +156,7 @@ export default function Landing({ account, onGo, onTour, onReplay }) {
               Push your code. Get fixes that passed a test.
             </h1>
             <p className="mt-7 max-w-[33rem] font-display text-lg leading-relaxed text-ink/85">
-              A team of agents{config && ` on ${config.model}, our fast AI model,`} reads your whole project at the same time, then only what changed after each push. Antibody tries every fix on a copy
+              A team of agents{config?.models?.length > 1 && ` on ${config.models.length} free AI models`} reads your whole project at the same time, then only what changed after each push. Antibody tries every fix on a copy
               of your project, and you choose which ones become pull requests.
             </p>
             <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-4">

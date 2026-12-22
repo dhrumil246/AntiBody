@@ -6,7 +6,7 @@
 traffic generator ──► proxy :8100 ──► live app :8101 (base) / :8102 (broken) / :8110+ (verified)
    (40 rps,              │ counters
     journeys +           ▼
-    oracle)          detector ──► swarm (n agents on Fireworks) ──► gauntlet ──► swap
+    oracle)          detector ──► swarm (n agents, chain of models) ──► gauntlet ──► swap
                                                                        │
                                                                        ▼
                                                                runs/incidents/<id>.json
@@ -30,14 +30,14 @@ traffic generator ──► proxy :8100 ──► live app :8101 (base) / :8102 
   failed check can be replayed deterministically.
 - **`antibody/detect.py`** — fires one incident when at least 3 failed samples land inside a
   1 s window. Connection errors (status 0) count; `log_tail` is attached.
-- **`antibody/llm.py` / `antibody/swarm.py`** — Fireworks OpenAI-compatible client and parallel
-  agents. Each agent gets a different strategy hint, the failing samples, the log tail, and the
+- **`antibody/llm.py` / `antibody/swarm.py`** — the chain of free models (any
+  OpenAI-compatible service, set in `ANTIBODY_MODELS`) and parallel agents. Each agent gets a different strategy hint, the failing samples, the log tail, and the
   live version's `shop/*.py` source. They never see tests, deploy metadata, or diffs.
   Output contract: `{"edits":[{"path","old","new"}]}`; code applies the edits and builds the diff.
 - **`antibody/verify.py`** — the gauntlet (below).
 - **`antibody/heal.py`** — orchestrator: deploy, detect, swarm, verify, swap or roll back,
-  optional escalation to a backup model (`openai/gpt-oss-120b` on Groq by default, when
-  `BACKUP_API_KEY` is set), evidence log, dashboard events.
+  one more try on the last model of the chain when the swarm fails, evidence log, dashboard
+  events.
 - **`antibody/server.py` + `frontend/`** (built to `antibody/static/`) — React Incident Theater
   on :8000: hero, live theater, offline replay browser (`?replay=<id>`), demo mode (`?demo=1`).
   SSE events carry candidate diffs, gate reasons and brief failing samples so the UI can stream
@@ -61,20 +61,16 @@ unmodified after every pytest run (hash taken before any candidate code starts).
 
 ## Models
 
-The Nexus-plan Fireworks key only accepts the router aliases:
+Every call goes through `llm.chain()`: the models in `ANTIBODY_MODELS` (`service:model`) whose
+service has a key in `.env`. Calls made at the same time start at different models (round robin).
+On 429 a model rests for the service's `retry-after` (30 s default), or an hour when the message
+says the daily quota is used up; on 401/403/404 it rests an hour; on a timeout or a 5xx, 15 s.
+A reply in the wrong shape only skips that model for this call. When every model rests, a call
+waits up to `ANTIBODY_CHAIN_WAIT_SECONDS` for the first to be free, then gives up with the reason
+for each. Models that think first get `reasoning_effort: low` (gpt-oss) or `none` (Gemini Flash).
 
-| role | alias | model served (per Fireworks response) |
-|---|---|---|
-| swarm (fast) | `nexus` | `deepseek-v4p1-flash-1214-ultrafast` (served id `deepseek-v4p1-flash-1214-ultrafast`) |
-| comparison (slow) | `firerouter` | `deepseek-v4p1-flash-1214` |
-| escalation | `BACKUP_MODEL` | `openai/gpt-oss-120b` on Groq by default, with its own key |
-
-Note: the exact served model ids are recorded from API responses; the aliases are what the key
-accepts. Direct `accounts/fireworks/...` ids return 403 on this plan.
-
-The ultra-fast model reasons by default (thousands of reasoning tokens, several seconds). The
-client sends `thinking: {"type": "disabled"}` for the swarm, which produced ~1.5–2.5 s calls
-with zero reasoning tokens in the spike (`runs/spike.md`).
+Until December 2026 the swarm used Fireworks' `nexus` alias with thinking disabled
+(`runs/spike.md` has those measurements).
 
 ## Replay and trust
 

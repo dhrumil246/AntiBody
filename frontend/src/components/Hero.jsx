@@ -211,9 +211,6 @@ export default function Hero({ account, onGo, onBreak, onPlant, onTour, onWatchR
                     <tr key={m.model + b.file} className="border-b border-line/60 last:border-0">
                       <td className="px-6 py-5">
                         <span className="font-bold text-ink">{m.model}</span>
-                        <span className="ml-2 font-sans text-xs text-mute">
-                          {{ [config?.model]: 'fast', [config?.slow_model]: 'standard' }[m.model]}
-                        </span>
                       </td>
                       <td className="max-w-56 px-6 py-5 font-sans text-sm text-mute">{[b.platform, b.note].filter(Boolean).join(', ')}</td>
                       <td className="px-6 py-5 text-2xl font-bold text-good">

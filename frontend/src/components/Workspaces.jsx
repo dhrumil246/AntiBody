@@ -114,8 +114,8 @@ function AddProject({ existing, isolated, onAdded, onCancel }) {
         <input type="checkbox" checked={trusted} onChange={(e) => setTrusted(e.target.checked)} className="mt-1 accent-teal" />
         <span>
           {isolated ? 'I may use this project here.' : 'I trust this project.'} Antibody will install and run its code{' '}
-          {isolated ? 'in a separate container without internet access' : 'on this PC'}, and send its code and text files to the
-          {config?.ai_name || 'AI'} service for review.
+          {isolated ? 'in a separate container without internet access' : 'on this PC'}, and send its code and text files to{' '}
+          {config?.ai_name || 'an AI service'} for review.
         </span>
       </label>
       {error && (
@@ -148,7 +148,7 @@ function Progress({ job }) {
           <li key={key} className={`flex items-center gap-3 text-sm ${now ? 'text-ink' : step ? 'text-mute' : 'text-mute/60'}`}>
             <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${now ? 'animate-pulse bg-teal' : step ? 'bg-good' : 'bg-line'}`} />
             <span className={now ? 'font-bold' : ''}>
-              {key === 'agents' && config ? label.replace('Agents', `Agents on ${config.model}`) : label}
+              {key === 'agents' && config?.models?.length ? label.replace('Agents', `Agents on ${count(config.models?.length, 'free AI model')}`) : label}
             </span>
             {now && step.detail && <span className="text-xs text-mute">{step.detail}</span>}
           </li>
@@ -178,7 +178,7 @@ function Race({ race }) {
     <section className="glass mt-5 rounded-2xl p-5" aria-label="The agents at work">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="font-display text-lg font-bold">
-          {config ? `${capital(config.model)} agents` : 'Agents'} at work
+          Agents at work
         </h2>
         <p className="text-xs text-mute" aria-live="polite">
           {done.length} of {agents.length} answered{found > 0 && `, ${found} possible bug${found === 1 ? '' : 's'} so far`}
@@ -203,6 +203,7 @@ function Race({ race }) {
             </div>
             <div className="mt-1 truncate font-mono text-[11px] text-mute">{a.files[0]}{a.more + a.files.length > 1 ? ` +${a.more + a.files.length - 1}` : ''}</div>
             <div className="truncate text-[11px] text-mute">{a.focus}</div>
+            {a.model && <div className="truncate text-[11px] text-teal" title={`Answered by ${a.model}`}>{a.model.split(':').slice(1).join(':')}</div>}
           </li>
         ))}
       </ol>
@@ -765,8 +766,8 @@ function Project({ ws, hasKey, onCheck, onRemove, onPull, onConfigure }) {
       {!hasKey && (
         <div className="mt-5">
           <Notice>
-            No FIREWORKS_API_KEY is set, so the agents can't review code yet. A check will only run the project's own
-            tests. Add the key to .env and restart Antibody.
+            No AI key is set, so the agents can't review code yet. A check will only run the project's own tests. Add a free
+            key to .env (GROQ_API_KEY or GEMINI_API_KEY, for example) and restart Antibody.
           </Notice>
         </div>
       )}
